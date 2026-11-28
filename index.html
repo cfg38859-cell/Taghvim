@@ -123,6 +123,14 @@ input[type=range]{accent-color:var(--em)}
 .bkx h2{margin:1.5em 0 .3em;font-size:1.35em;color:var(--emd)}.bkx h3{margin:1.3em 0 .2em;font-size:1.12em;color:var(--em);font-style:normal;font-weight:700}.bkx h4{margin:1.1em 0 0;font-size:1em;color:var(--gold);font-weight:700}
 .bkx h5{margin:1em 0 0;font-size:1em;color:var(--em);font-weight:700}
 .bkx h6{margin:.9em 0 0;font-size:1em;color:var(--mute);font-weight:700}.bkx img{display:block;max-width:100%;height:auto;margin:.8em auto;border-radius:.5em}.bkx .ar{font-family:"Amiri","Noto Naskh Arabic","Traditional Arabic",serif;font-size:1.08em}.bkx .fnx{margin:.6em 0 1em;padding-top:.5em;border-top:1px solid var(--line);font-size:.82em;line-height:1.9;color:var(--mute)}.bkx .fnx{display:none!important}.bkx .ref[data-f]{position:relative;padding:.1em .45em;font-size:.8em;background:var(--goldt);color:var(--gold);text-decoration:underline}.bkx .ref[data-f]::after{content:"";position:absolute;inset:-14px -10px}.bkx .fnx p{margin:.3em 0}.bkx .fnx b{color:var(--em)}.btn:disabled{opacity:.35}
+.bkx .ref.rxn[data-f]{font-size:.68em;padding:.12em .55em;border-radius:.8em;text-decoration:none;font-weight:700;white-space:nowrap;margin:0 .2em}
+.bkx .ref.rxa[data-f]{background:#E3EDFF;color:#1D4ED8}.bkx .ref.rxm[data-f]{background:#FFEDD5;color:#B45309}
+:root[data-theme=dark] .bkx .ref.rxa[data-f]{background:#1B2A4A;color:#8FB4FF}:root[data-theme=dark] .bkx .ref.rxm[data-f]{background:#3A2A12;color:#F0B66A}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .bkx .ref.rxa[data-f]{background:#1B2A4A;color:#8FB4FF}:root:not([data-theme=light]) .bkx .ref.rxm[data-f]{background:#3A2A12;color:#F0B66A}}
+#pop b.pn{display:inline-block;margin-bottom:.2em;font-size:.95em}#pop b.pn-a{color:#1D4ED8}#pop b.pn-m{color:#B45309}
+:root[data-theme=dark] #pop b.pn-a{color:#8FB4FF}:root[data-theme=dark] #pop b.pn-m{color:#F0B66A}
+.pnl{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.6;margin:6px 0}.pnl input{margin-top:4px;flex:none}
+
 .bk .cap{text-align:center;color:var(--mute);font-size:.85em}
 .sal{font-family:"Noto Naskh Arabic","Traditional Arabic",serif;font-size:.78em;color:var(--gold);white-space:nowrap}
 .ref{color:var(--em);font-size:.7em;font-weight:700;cursor:pointer;padding:0 .3em;margin:0 .1em;border-radius:.5em;background:var(--emt);font-family:Onvan,Vazirmatn,Tahoma,sans-serif;vertical-align:super;line-height:1}
@@ -2051,9 +2059,10 @@ function fromHTML(s){const d=new DOMParser().parseFromString(s,'text/html');d.qu
   if(!id||a.textContent.trim().length>6)return;const t=d.getElementById(id)||[...d.getElementsByName(id)][0];if(!t||t===a||!(a.compareDocumentPosition(t)&4))return;
   const c=t.closest('p,li,div,td,aside,section,dd')||t;if(c.contains(a))return;reg.set(a,c);skip.add(c)});
  const fnHtml=c=>{if(!cache.has(c)){let h=inl(c).replace(/\s+/g,' ').trim();const m=FNL.exec(dg(h));if(m)h=h.slice(m[0].length);cache.set(c,h)}return cache.get(c)};
+ const fnRich=c=>{let h=inl(c).replace(/[ \t\u00a0]+/g,' ').replace(/ ?\n ?/g,'\n').trim();const m=/^[am]\s*[:：]\s*/i.exec(h);if(m)h=h.slice(m[0].length);return h.replace(/\n/g,'<br>')};
  function inl(n){if(n.nodeType===3)return esc(n.textContent.replace(/\s+/g,' '));if(n.nodeType!==1)return'';const t=n.tagName;
   if(t==='BR')return'\n';if(t==='IMG')return'';
-  if(t==='A'){if(reg.has(n)){const lab=(dg(n.textContent).match(/\d+/)||[++cnt])[0];return'\uE000'+(fnTab.push({lab:String(lab),html:fnHtml(reg.get(n))})-1)+'\uE001'}
+  if(t==='A'){if(reg.has(n)){const lab=(dg(n.textContent).match(/\d+/)||[++cnt])[0],kdm=/^\(?\s*([am])\s*\)?$/i.exec(n.textContent.trim()),e={lab:String(lab),html:fnHtml(reg.get(n))};if(kdm){e.kd=kdm[1].toLowerCase();e.hk=fnRich(reg.get(n))}return'\uE000'+(fnTab.push(e)-1)+'\uE001'}
    const hr=n.getAttribute('href')||'';if(n.textContent.trim().length<=6&&(hr[0]==='#'||(!hr&&(n.name||n.id))))return''}
   if(t==='SUP'&&!n.querySelector('a')){const x=dg(n.textContent.trim());if(/^\d{1,3}$/.test(x))return'('+x+')'}
   let r='';n.childNodes.forEach(c=>r+=inl(c));if(t==='B'||t==='STRONG')return r.trim()?'<b>'+r+'</b>':r;
@@ -2061,7 +2070,7 @@ function fromHTML(s){const d=new DOMParser().parseFromString(s,'text/html');d.qu
  const bs=[],BLK='p,li,dd,dt,blockquote,pre,figcaption,caption,tr',HD=/^H[1-6]$/;
  function push(k,lv,el){const h=inl(el);if(k==='h'){const t=h.replace(/\n/g,' ').replace(/<\/?b>/g,'').trim();if(t)bs.push({k,lv,h:t});return}
   h.split('\n').map(x=>x.trim()).filter(x=>x.replace(/<[^>]+>/g,'').trim()||/<img/.test(x)).forEach(x=>bs.push({k:'p',lv:0,h:x}))}
- function walk(el){if(skip.has(el))return;const t=el.tagName;if(HD.test(t))return push('h',+t[1],el);if(el.matches(BLK))return push('p',0,el);
+ function walk(el){if(skip.has(el))return;const t=el.tagName;if(el.classList&&(el.classList.contains('sh-head')||el.classList.contains('tfn-head'))){const x=inl(el).trim();if(x)bs.push({k:'p',lv:0,h:x,xh:1});return}if(HD.test(t))return push('h',+t[1],el);if(el.matches(BLK))return push('p',0,el);
   if(el.querySelector(BLK+',h1,h2,h3,h4,h5,h6,div,table,ul,ol')){el.childNodes.forEach(c=>{if(c.nodeType===1)walk(c);else if(c.nodeType===3&&c.textContent.trim())bs.push({k:'p',lv:0,h:esc(c.textContent.trim())})})}else push('p',0,el)}
  d.body.childNodes.forEach(c=>{if(c.nodeType===1)walk(c);else if(c.nodeType===3&&c.textContent.trim())bs.push({k:'p',lv:0,h:esc(c.textContent.trim())})});
  return{bs,fnTab}}
@@ -2157,10 +2166,10 @@ function heur(bs){for(const b of bs){if(b.k!=='p')continue;let t=b.h.replace(/<[
 function compress(bs){const ls=[...new Set(bs.filter(b=>b.k==='h'&&b.lv>=0).map(b=>b.lv))].sort((a,b)=>a-b);
  bs.forEach(b=>{if(b.k==='h')b.lv=b.lv<0?0:Math.min(4,ls.indexOf(b.lv))})}
 const fa=n=>String(n).replace(/\d/g,d=>FA[d]);
-function one(raw,fnm){let bs=JSON.parse(JSON.stringify(raw.bs)),ft=JSON.parse(JSON.stringify(raw.fnTab)),rej=0;
+function one(raw,fnm,pn){let bs=JSON.parse(JSON.stringify(raw.bs)),ft=JSON.parse(JSON.stringify(raw.fnTab)),rej=0;
  if(fnm==='off'){bs.forEach(x=>x.h=x.h.replace(/\uE000\d+\uE001/g,''));ft=[]}else if(!ft.length)rej=textFn(bs,ft);
- bs=bs.filter(x=>!x.del&&x.h.replace(/<[^>]+>/g,'').trim());if(bs.filter(x=>x.k==='h').length<3)heur(bs);compress(bs);return{bs,ft,rej}}
-function build(b){const rs=b.parts.map(p=>one(p.raw,b.fn));
+ bs=bs.filter(x=>!x.del&&!(pn&&x.xh)&&x.h.replace(/<[^>]+>/g,'').trim());if(bs.filter(x=>x.k==='h').length<3)heur(bs);compress(bs);return{bs,ft,rej}}
+function build(b){const rs=b.parts.map(p=>one(p.raw,b.fn,b.pn));
  if(rs.length===1){b.bs=rs[0].bs;b.ft=rs[0].ft;b.rej=rs[0].rej;return}
  const bs=[],ft=[];let rej=0;
  rs.forEach((r,i)=>{const off=ft.length,h0=r.bs.find(x=>x.k==='h');ft.push(...r.ft);rej+=r.rej;
@@ -2180,7 +2189,7 @@ function paginate(b){const P=[],T=[];let cur=[],fns=[],x=0;
  const fl=()=>{if(cur.length){P.push(cur.join('')+(fns.length?'<div class="fnx">'+fns.join('')+'</div>':''));cur=[];fns=[];x=0}};
  if(b.info.trim()){cur.push('<h2>مشخصات کتاب</h2>',...b.info.trim().split('\n').filter(l=>l.trim()).map(l=>'<p>'+esc(l.trim())+'</p>'));T.push([0,'مشخصات کتاب',0]);fl()}
  for(const k of b.bs){if((k.k==='h'&&k.lv===0&&x>0)||x>=b.size)fl();
-  const h=k.h.replace(/\uE000(\d+)\uE001/g,(_,g)=>{const f=b.ft[g],key=P.length+'-'+(fns.length+1);fns.push('<p id="fn-'+key+'"><b>'+f.lab+') </b>'+f.html+'</p>');return'<sup class="ref" data-f="'+key+'">('+f.lab+')</sup>'});
+  const h=k.h.replace(/\uE000(\d+)\uE001/g,(_,g)=>{const f=b.ft[g],key=P.length+'-'+(fns.length+1);if(b.pn&&f.kd){const nm=f.kd==='a'?'علی محمدی':'استاد مروی';fns.push('<p id="fn-'+key+'"><b class="pn pn-'+f.kd+'">'+nm+'</b><br>'+(f.hk||f.html)+'</p>');return'<sup class="ref rxn rx'+f.kd+'" data-f="'+key+'">'+nm+'</sup>'}fns.push('<p id="fn-'+key+'"><b>'+f.lab+') </b>'+f.html+'</p>');return'<sup class="ref" data-f="'+key+'">('+f.lab+')</sup>'});
   const t=h.replace(/<[^>]+>/g,'').trim();
   if(k.k==='h'){T.push([k.lv,t,P.length]);cur.push('<h'+(k.lv+2)+'>'+h.replace(/<\/?b>/g,'')+'</h'+(k.lv+2)+'>')}else cur.push('<p>'+wrap(h,b.lang)+'</p>');x+=t.length}
  fl();if(!T.length)T.push([0,b.title,0]);return{P,T}}
@@ -2303,6 +2312,7 @@ function renderBk(){const el=document.getElementById('baBk');if(!el)return;let h
   return '<div class="card" data-i="'+i+'"><b>'+esc(b.parts.map(p=>p.name).join('، '))+'</b><input type="text" data-f="title" value="'+esc(b.title)+'" placeholder="عنوان کتاب"><input type="text" data-f="sub" value="'+esc(b.sub)+'" placeholder="توضیح کوتاه (زیرعنوان)">'+
   '<select data-f="lang"><option value="both"'+(b.lang==='both'?' selected':'')+'>زبان متن: فارسی و عربی (خودکار)</option><option value="fa"'+(b.lang==='fa'?' selected':'')+'>زبان متن: فقط فارسی</option><option value="ar"'+(b.lang==='ar'?' selected':'')+'>زبان متن: فقط عربی</option></select>'+
   '<div class="r2"><select data-f="fn"><option value="auto"'+(b.fn==='auto'?' selected':'')+'>پاورقی: خودکار</option><option value="off"'+(b.fn==='off'?' selected':'')+'>پاورقی: غیرفعال</option></select><input type="number" data-f="size" value="'+b.size+'" title="حدود حرف در هر صفحه"></div>'+
+  '<label class="pnl"><input type="checkbox" data-f="pn"'+(b.pn?' checked':'')+'> پاورقی‌های «علی محمدی» (a) و «استاد مروی» (m) را تشخیص بده و کنار متن به‌صورت توضیحِ شناور نشان بده</label>'+
   '<textarea data-f="info" rows="2" placeholder="صفحه‌ی مشخصات کتاب (هر خط یک سطر؛ خالی = بدون صفحه)">'+esc(b.info)+'</textarea>'+
   '<div class="muted">'+pg.P.length+' صفحه · '+hs.length+' عنوان (سطح‌ها: '+lv.join(' / ')+') · '+b.ft.length+' پاورقی'+(hs.length?'':' · <span class="er">عنوانی پیدا نشد</span>')+'</div>'+
   '<details><summary>ویرایش عنوان‌ها</summary><div class="r2"><button class="btn ghost" data-ba="up">همه یک سطح بالاتر</button><button class="btn ghost" data-ba="dn">همه یک سطح پایین‌تر</button></div>'+
@@ -2530,7 +2540,7 @@ document.addEventListener('change',e=>{if(!VIEW)return;const t=e.target;
  if(t.id==='baF'){pick(t.files);return}if(t.id==='baOne'){mk();return}
  const c=t.closest('#baBk .card[data-i]');if(!c)return;const b=BKS[c.dataset.i];
  if(t.dataset.bj){const x=b.bs[t.dataset.bj];if(t.value==='x')x.k='p';else x.lv=+t.value}
- else if(t.dataset.f){const f=t.dataset.f;b[f]=f==='size'?Math.max(300,+t.value||2500):t.value;if(f==='fn')build(b)}
+ else if(t.dataset.f){const f=t.dataset.f;b[f]=f==='size'?Math.max(300,+t.value||2500):f==='pn'?!!t.checked:t.value;if(f==='fn'||f==='pn')build(b)}
  renderBk()});
 document.getElementById('tabs').addEventListener('click',()=>{VIEW=false});
 
