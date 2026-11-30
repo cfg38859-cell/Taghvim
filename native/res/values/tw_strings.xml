@@ -18,4 +18,5 @@
 <string name="tw_desc_next">نزدیک‌ترین مناسبت و تعطیلی بعدی با روزشمار</string>
 <string name="tw_name_plan">مدیریت برنامه‌ریزی</string>
 <string name="tw_desc_plan">کارهای امروز با تیک «انجام شد» و نوار پیشرفت روز</string>
+<string name="tsh_focus_desc">حالت تمرکز: در زمان فعال بودن، فقط تماس و پیام اجازه‌ی نمایش دارند و بقیه‌ی برنامه‌ها به برنامه برمی‌گردند.</string>
 </resources>

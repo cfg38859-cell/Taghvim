@@ -1068,6 +1068,23 @@ function extraSet(){
  '<div class="card nf"><h3>اعلان دائمی تاریخ</h3>'+nPrev()+'<div class="set"><span>نمایش دائمی در نوار اعلان</span><input type="checkbox" id="pn"'+(ST.pn!==false?' checked':'')+'></div><div class="set"><span>سبک متن</span>'+sg([['a','ساده'],['b','با مناسبت'],['c','با اوقات']],'ns',ST.ns||'a')+'</div><div class="set"><span>شکل نشان</span>'+sg([['p','پلاک'],['c','دایره'],['r','گرد']],'nb',ST.nb||'p')+'</div><div class="muted">'+(NAT?'در اپ نصب‌شده فعال است و رنگ آن از رنگ‌بندی بالا می‌آید.':'این‌جا فقط پیش‌نمایش است؛ اعلان دائمی فقط در اپ اندروید ساخته‌شده فعال می‌شود.')+'</div></div>'+
  '<div class="card nf"><h3>یادآوری روزانه</h3><div class="set"><span>اللهم عجل لولیک الفرج</span><input type="checkbox" id="dq"'+(ST.dq!==false?' checked':'')+'></div><div class="set"><span>ساعت یادآوری</span><input type="time" id="dqt" value="'+(ST.dqt||'08:00')+'"></div><div class="set"><span>چیستان یا جوک هر ۵ ساعت (پاسخ داخل برنامه)</span><input type="checkbox" id="jk"'+(ST.jk!==false?' checked':'')+'></div><div class="set"><span>روایت کوتاه هر ۱۲ ساعت (۹ صبح و ۹ شب)</span><input type="checkbox" id="rv"'+(ST.rv!==false?' checked':'')+'></div><div class="muted">فقط در اپ اندروید. چیستان‌ها از ۷ صبح تا ۱۱ شب می‌آیند. روایت‌ها از کتابی با نام «روایت کوتاه» برداشته می‌شوند.</div></div>'}
 const _ds=drawSet;drawSet=function(){_ds();$('#sBody').insertAdjacentHTML('afterbegin','<div class="pz">'+extraSet()+'</div>')};
+
+/* ===== حالت تمرکز حداکثری ===== */
+const FK=(function(){try{if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&typeof Capacitor.registerPlugin==='function')return Capacitor.registerPlugin('TshFocus')}catch(e){}return null})();
+function focusCard(){return '<div class="card nf" id="fkCard"><h3>🎯 حالت تمرکز حداکثری</h3><div id="fkBody" class="muted">'+(FK?'در حال بررسی...':'فقط در اپ اندروید ساخته‌شده فعال می‌شود.')+'</div></div>'}
+async function focusDraw(){const b=document.getElementById('fkBody');if(!b||!FK)return;let s={};try{s=await FK.status()}catch(e){b.textContent='افزونه‌ی تمرکز در این نسخه نیست؛ APK را دوباره بسازید.';return}
+ const ok=(v,t)=>'<div class="set"><span>'+(v?'✅ ':'⬜ ')+t+'</span></div>';
+ if(s.active){const m=Math.max(0,Math.ceil((s.until-Date.now())/60000));b.innerHTML='<div class="set"><span>فعال است؛ '+m+' دقیقه‌ی دیگر</span></div><div class="set"><input type="password" id="fkPin2" placeholder="رمز خروج" style="width:100%"></div><button class="btn" id="fkStop">خروج با رمز</button>';
+  document.getElementById('fkStop').onclick=async()=>{try{await FK.stop({pin:document.getElementById('fkPin2').value});focusDraw()}catch(e){alert('رمز درست نیست')}};return}
+ b.innerHTML=ok(s.service,'دسترسی‌پذیری «تمرکز شفیع» روشن باشد (برای بستن برنامه‌های دیگر)')+(s.service?'':'<button class="btn" id="fkSv">روشن‌کردن</button>')+
+ ok(s.dnd,'اجازه‌ی «مزاحم نشوید» (فقط تماس و پیام اعلان بدهند)')+(s.dnd?'':'<button class="btn" id="fkDn">اجازه دادن</button>')+
+ ok(s.secure,'سیاه‌وسفید شدن کل گوشی (نیاز به یک‌بار دستور adb)')+(s.secure?'':'<div class="muted" style="direction:ltr;text-align:left;user-select:all">adb shell pm grant '+s.pkg+' android.permission.WRITE_SECURE_SETTINGS</div>')+
+ '<div class="set"><span>مدت (دقیقه)</span><input type="number" id="fkMin" value="30" min="1" max="720" style="width:80px"></div><div class="set"><span>رمز خروج زودهنگام</span><input type="password" id="fkPin" style="width:110px"></div><div class="set"><span>سخت‌گیرانه: تماس و پیام هم نمایش داده نشوند</span><input type="checkbox" id="fkStrict"></div><div class="muted">در حالت سخت‌گیرانه تماس‌ها بی‌صدا هستند و پاسخ‌دادن ممکن نیست تا زمان تمام شود یا با رمز خارج شوی. در حالت عادی در این مدت فقط تماس و پیام‌ها اجازه‌ی نمایش دارند و تماس اضطراری همیشه کار می‌کند.</div><button class="btn" id="fkGo">شروع تمرکز</button>';
+ const g=id=>document.getElementById(id);
+ if(g('fkSv'))g('fkSv').onclick=()=>FK.openService();if(g('fkDn'))g('fkDn').onclick=()=>FK.openDnd();
+ g('fkGo').onclick=async()=>{const pin=g('fkPin').value.trim();if(!pin){alert('یک رمز خروج بنویس');return}
+  try{await FK.start({strict:g('fkStrict').checked,minutes:Math.max(1,+g('fkMin').value||30),pin});focusDraw()}catch(e){alert(e&&e.message==='service'?'اول دسترسی‌پذیری را روشن کن':'شروع نشد')}}}
+{const _d2=drawSet;drawSet=function(){_d2();const b=document.getElementById('sBody');if(b&&!document.getElementById('fkCard')){b.insertAdjacentHTML('afterbegin',focusCard());focusDraw()}}}
 $('#bPal').onclick=()=>{openSheet('رنگ و شخصی‌سازی','','');drawSet()};
 {const sh=$('#sheet');
  sh.addEventListener('click',e=>{const b=e.target.closest('[data-tp],[data-cm],[data-ns],[data-nb]');if(!b)return;const d=b.dataset;

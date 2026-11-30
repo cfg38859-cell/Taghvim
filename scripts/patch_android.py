@@ -18,6 +18,8 @@ if has_widgets:
     plugins += "    registerPlugin(TshWidgetPlugin.class);\n"
 if pathlib.Path("native/TshSysPlugin.java").exists():
     plugins += "    registerPlugin(TshSysPlugin.class);\n"
+if pathlib.Path("native/TshFocusPlugin.java").exists():
+    plugins += "    registerPlugin(TshFocusPlugin.class);\n"
 if pathlib.Path("native/TshBooksPlugin.java").exists():
     plugins += "    registerPlugin(TshBooksPlugin.class);\n"
 
@@ -38,7 +40,7 @@ t = m.read_text(encoding="utf-8")
 perms = ('<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
          '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    ')
 # مجوزهای کار در پس‌زمینه: معافیت از بهینه‌سازی باتری و زنگ دقیق
-for _p in ("REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "SCHEDULE_EXACT_ALARM"):
+for _p in ("REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "SCHEDULE_EXACT_ALARM", "ACCESS_NOTIFICATION_POLICY"):
     if _p not in t:
         perms += '<uses-permission android:name="android.permission.%s"/>\n    ' % _p
 rcv = ('<receiver android:name=".DayNotifPlugin$Rcv" android:exported="false">'
@@ -71,6 +73,11 @@ if has_widgets:
     wid += ('<activity android:name=".WConfig" android:exported="true" '
             'android:theme="@android:style/Theme.Material.Light.Dialog">'
             '<intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter></activity>\n  ')
+
+rcv += ('<service android:name=".FocusService" android:exported="true" '
+        'android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="تمرکز شفیع">'
+        '<intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>'
+        '<meta-data android:name="android.accessibilityservice" android:resource="@xml/focus_service"/></service>\n    ')
 
 assert "<application" in t and "</application>" in t
 t = t.replace("<application", perms + "<application", 1).replace("</application>", rcv + wid + "</application>", 1)
