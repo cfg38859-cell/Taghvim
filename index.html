@@ -1598,7 +1598,8 @@ input,select{background:var(--c2)!important;border:1px solid var(--bd)!important
     h:'<svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM8 8h7M8 12h7M8 16h4"/></svg>',
     a:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>',
     k:'<svg viewBox="0 0 24 24"><path d="M12 3 4 7v6c0 4 3.5 7 8 8 4.5-1 8-4 8-8V7zM9 12l2 2 4-4"/></svg>',
-    b:'<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>'
+    b:'<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>',
+    chat:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg>'
   };
   var rowP='<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/></svg>';
   var rowL=function(e){return'<button class="row" data-ob="'+e.p+'"><span class="num">'+rowP+'</span><span class="tx"><b>'+esc(e.t)+'</b>'+(e.s?'<small>'+esc(e.s)+'</small>':'')+'</span></button>'};
@@ -1762,6 +1763,166 @@ input,select{background:var(--c2)!important;border:1px solid var(--bd)!important
     B.onclick=function(e){var x=e.target.closest('[data-b]');if(!x)return;if(x.dataset.b==='out')out();else inn()}
   }
 
+  /* ---------- پرسش‌وپاسخ هوشمند (DeepSeek + منابع) ---------- */
+  var CHK='tsh_chat_k',CHB='https://api.deepseek.com/chat/completions',CHMODELS=['deepseek-flash','deepseek-chat'];
+  var CHGB='https://models.github.ai/inference/chat/completions',CHGM=['deepseek/DeepSeek-V3-0324','deepseek/DeepSeek-R1'];function chGH(k){return/^(github_pat_|gh[pousr]_)/.test(String(k||''))}
+  var CHSRC=[['app','برنامه'],['shia','ویکی‌شیعه'],['feqh','ویکی‌فقه'],['quran','قرآن نور'],['tarikh','جامع تاریخ'],['qamoos','قاموس نور']];
+  var CHW={shia:['https://fa.wikishia.net/api.php','https://fa.wikishia.net/w/api.php'],feqh:['https://wikifeqh.ir/api.php','https://wikifeqh.ir/w/api.php']};
+  var CHN={quran:'https://quran.inoor.ir/fa/search/?q={q}',tarikh:'https://tarikh.inoor.ir/fa/search/?q={q}',qamoos:'https://qamoos.inoor.ir/fa/search/?q={q}'};
+  var CHSTOP=/^(که|این|آن|را|از|در|به|با|برای|یا|هم|است|بود|شد|می|های|ها|چه|چرا|چگونه|آیا|کدام|کجا|کی|چیست|هست|نیست|بر|تا|اگر|ولی|اما|خود|یک|هر|بعد|قبل|درباره|مورد|بیان|بگو|بگویید|توضیح|بده|بدهید|لطفا|لطفاً|او|من|ما|شما|آنها|ان|هیچ|همه|باید|دارد|دارند|داشت|کرد|کنند|کند|بود|بودند|ماجرای|اهمیت|موضوع|مطلب|درباره‌ی|چیست|کیست|کدامند|وجود|نظر|دلیل|علت|معنی|معنا|یعنی)$/;
+  var chBusy=false,chQC=null,chEC=null;
+  function chS(){var c=TS.ch=TS.ch||{};c.m=c.m||CHMODELS[0];c.src=c.src||{};CHSRC.forEach(function(x){if(c.src[x[0]]==null)c.src[x[0]]=true});c.h=c.h||[];c.u=c.u||{};return c}
+  function chKey(){try{return localStorage.getItem(CHK)||''}catch(e){return ''}}
+  function chHttp(url,o){o=o||{};var CH=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.CapacitorHttp,h=o.headers||{};
+    if(CH&&CH.request){return CH.request({url:url,method:o.method||'GET',headers:h,data:o.json,responseType:o.text?'text':'json',connectTimeout:15000,readTimeout:o.rt||60000}).then(function(r){return{ok:r.status>=200&&r.status<300,status:r.status,data:r.data}})}
+    var ctl=typeof AbortController!=='undefined'?new AbortController():null,tm=ctl&&setTimeout(function(){ctl.abort()},o.rt||60000);
+    return fetch(url,{method:o.method||'GET',headers:h,body:o.json!=null?JSON.stringify(o.json):undefined,signal:ctl&&ctl.signal}).then(function(r){return(o.text?r.text():r.json().catch(function(){return null})).then(function(d){return{ok:r.ok,status:r.status,data:d}})}).finally(function(){if(tm)clearTimeout(tm)})}
+  function chTok(txt){var seen={},out=[];NZs(D09(txt)).replace(/[\u060C\u061B\u061F\u066A-\u066D\u06D4]/g,' ').replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g,' ').split(/\s+/).forEach(function(w){if(w.length<2||CHSTOP.test(w)||seen[w])return;seen[w]=1;out.push(w)});return out}
+  function chPlain(h){return String(h||'').replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi,' ').replace(/<sup[\s\S]*?<\/sup>/gi,' ').replace(/<\/(p|div|h[1-6]|li|tr)>|<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#0?39;/g,"'").replace(/[ \t\u00a0]+/g,' ').replace(/\n\s*\n+/g,'\n').trim()}
+  function chScore(txt,toks,ph){var n=NZs(txt),s=0,hit=0;toks.forEach(function(w){var i=n.indexOf(w),c=0;while(i>=0&&c<4){c++;i=n.indexOf(w,i+w.length)}if(c){hit++;s+=c}});ph.forEach(function(p){if(p&&n.indexOf(p)>=0)s+=6});return{s:s,hit:hit}}
+  function chSnip(txt,toks,len){var n=NZs(txt),best=-1;for(var i=0;i<toks.length;i++){var k=n.indexOf(toks[i]);if(k>=0&&(best<0||k<best))best=k}
+    if(best<0)return txt.slice(0,len);var a=Math.max(0,Math.min(best-Math.floor(len/4),txt.length-len));return(a>0?'… ':'')+txt.slice(a,a+len)}
+  function chYield(){return new Promise(function(r){setTimeout(r,0)})}
+  function chJson(t){var m=String(t||'').match(/\{[\s\S]*\}/);if(!m)return null;try{return JSON.parse(m[0])}catch(e){return null}}
+
+  /* --- DeepSeek --- */
+  async function chDS(msgs,opt){opt=opt||{};var c=chS(),key=chKey();if(!key)throw new Error('NOKEY');
+    var gh=chGH(key),url=gh?CHGB:CHB,hd={'Content-Type':'application/json','Authorization':'Bearer '+key};
+    if(gh){hd['Accept']='application/vnd.github+json';hd['X-GitHub-Api-Version']='2022-11-28'}
+    var base=gh?(c.gm&&c.gm.indexOf('/')>0?c.gm:CHGM[0]):c.m,pool=gh?CHGM:CHMODELS;
+    var list=[base].concat(pool.filter(function(x){return x!==base})),tried={},cat=false;
+    for(var i=0;i<list.length;i++){
+      var md=list[i];tried[md]=1;
+      var r=await chHttp(url,{method:'POST',headers:hd,json:{model:md,messages:msgs,temperature:opt.t==null?.3:opt.t,max_tokens:Math.min(opt.max||1800,gh?3000:8000),stream:false},rt:opt.rt||90000});
+      if(r.ok&&r.data&&r.data.choices&&r.data.choices[0]){if(md!==base){if(gh)c.gm=md;else c.m=md;sv()}return String(r.data.choices[0].message.content||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim()}
+      var em=(r.data&&r.data.error&&(r.data.error.message||r.data.error))||(typeof r.data==='string'?r.data:'');em=String(em||'');
+      if(r.status===401)throw new Error(gh?'توکن گیت‌هاب نامعتبر یا منقضی است.':'کلید API نامعتبر است.');
+      if(gh&&r.status===403)throw new Error('توکن گیت‌هاب دسترسی «Models: Read» ندارد یا GitHub Models برای این حساب در دسترس نیست.');
+      if(r.status===402)throw new Error('اعتبار حساب دیپ‌سیک کافی نیست.');
+      if(r.status===429)throw new Error(gh?'سهمیه‌ی رایگان گیت‌هاب برای این بازه تمام شده؛ کمی بعد دوباره امتحان کنید.':'تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.');
+      if(gh&&(r.status===413||(r.status===400&&/token|too large|length/i.test(em)&&!/model/i.test(em)))){var be=new Error('متن ارسالی برای سقف گیت‌هاب بلند است.');be.big=1;throw be}
+      var mm=(r.status===400||r.status===404||r.status===422)&&/model/i.test(em);
+      if(gh&&mm&&!cat){cat=true;try{var cr=await chHttp('https://models.github.ai/catalog/models',{headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+key,'X-GitHub-Api-Version':'2022-11-28'}});
+        if(cr.ok&&Array.isArray(cr.data)){cr.data.forEach(function(m){var id=m&&m.id;if(id&&/^deepseek\//i.test(id)&&!tried[id]&&list.indexOf(id)<0)list.push(id)})}}catch(e){}}
+      if(!mm||i>=list.length-1)throw new Error((gh?'خطای گیت‌هاب':'خطای دیپ‌سیک')+' ('+r.status+')'+(em?': '+em:''));
+    }}
+
+  /* --- برنامه‌ریزی جست‌وجو --- */
+  async function chPlan(q,hist){
+    var t='';try{t=await chDS([{role:'system',content:'تو برنامه‌ریز جست‌وجو برای پایگاه‌های علوم اسلامی و شیعی هستی. فقط و فقط یک JSON معتبر برگردان، بدون هیچ توضیح اضافه.'},{role:'user',content:(hist?'زمینه‌ی گفتگو: '+hist+'\n':'')+'سؤال: '+q+'\n\nقالب خروجی:\n{"fa":["حداکثر ۳ عبارت کوتاه فارسی برای جست‌وجو در ویکی و متن کتاب‌ها"],"ar":["حداکثر ۳ واژه یا عبارت کلیدی عربی برای قرآن، حدیث و لغت"],"word":"یک واژه‌ی کلیدی برای فرهنگ لغت یا خالی"}'}],{t:0,max:300,rt:30000})}catch(e){if(e&&e.message==='NOKEY'||/کلید|اعتبار|توکن|سهمیه|گیت‌هاب/.test(e.message))throw e}
+    var j=chJson(t)||{};var fa=(j.fa||[]).filter(Boolean).slice(0,3),ar=(j.ar||[]).filter(Boolean).slice(0,3);
+    if(!fa.length)fa=[chTok(q).slice(0,4).join(' ')||q];
+    var all=chTok(fa.concat(ar).join(' '));if(all.length<2)all=all.concat(chTok(q).filter(function(w){return all.indexOf(w)<0}));
+    return{fa:fa,ar:ar,word:String(j.word||'').trim(),toks:all,ph:fa.concat(ar).map(function(p){return NZs(p)}).filter(function(p){return p.length>3})}}
+
+  /* --- جست‌وجوی داخل برنامه: رویدادها، قرآن، کتاب‌ها --- */
+  async function chApp(p){var out=[],tk=p.toks;if(!tk.length)return out;
+    try{var ev=JSON.parse(document.getElementById('EVX').textContent),er=[];
+      for(var k in ev){ev[k].forEach(function(e){var tx=(e[1]||'')+' '+(e[3]||'');var r=chScore(tx,tk,p.ph);if(r.hit>=Math.min(2,tk.length))er.push({s:r.s,t:e[1]||'رویداد',x:chPlain(e[3]||''),k:k,src:e[0]})})}
+      er.sort(function(a,b){return b.s-a.s}).slice(0,3).forEach(function(e){out.push({g:'برنامه · رویداد',t:e.t,x:chSnip(e.x,tk,900),sc:e.s})})}catch(e){}
+    await chYield();
+    try{var Q=qload(),tr=qtr('fa_makarem'),qr=[];
+      if(!chQC){chQC={a:Q.a.map(function(v){return NZs(v[5]||'')}),f:tr.map(function(x){return NZs(x||'')})}}
+      for(var i=0;i<Q.a.length;i++){var tx=chQC.a[i]+' '+chQC.f[i],s=0,h=0;tk.forEach(function(w){if(tx.indexOf(w)>=0){h++;s+=2}});p.ph.forEach(function(ph){if(tx.indexOf(ph)>=0)s+=6});if(h>=Math.min(2,tk.length)&&s>=4)qr.push({i:i,s:s})}
+      qr.sort(function(a,b){return b.s-a.s}).slice(0,4).forEach(function(r){var v=Q.a[r.i];out.push({g:'برنامه · قرآن',t:'سوره‌ی '+Q.s[v[0]-1][0]+'، آیه‌ی '+v[1],x:v[4]+'\n'+(tr[r.i]||''),sc:r.s})})}catch(e){}
+    await chYield();
+    try{var L=LIB.filter(function(x){return x.id!=='tsh'}),cand=L.map(function(b){return{b:b,s:chScore(b.t||'',tk,p.ph).s}}).sort(function(a,b){return b.s-a.s}).slice(0,8),pr=[];
+      for(var ci=0;ci<cand.length;ci++){var b=cand[ci].b,D=null;try{D=await bookDataA(b.id)}catch(e){}
+        if(!D||!D.pages)continue;var P=D.pages;
+        for(var pi=0;pi<P.length;pi++){var raw=P[pi];if(typeof raw!=='string')raw=Array.isArray(raw)?raw.join(' '):String(raw||'');
+          if(raw.length<40)continue;var low=raw.length>20000?raw.slice(0,20000):raw;var r=chScore(chPlain(low),tk,p.ph);
+          if(r.hit>=Math.min(2,tk.length)&&r.s>=3)pr.push({s:r.s+(cand[ci].s?2:0),id:b.id,bt:b.t,p:pi,raw:raw});
+          if(pi%250===249)await chYield()}
+        await chYield()}
+      pr.sort(function(a,b){return b.s-a.s}).slice(0,4).forEach(function(r){out.push({g:'برنامه · کتاب',t:r.bt+' (صفحه‌ی '+fa2(r.p+1)+')',x:chSnip(chPlain(r.raw),tk,1000),sc:r.s,bk:[r.id,r.p]})})}catch(e){}
+    return out}
+
+  /* --- ویکی‌ها (MediaWiki) --- */
+  async function chWiki(key,p){var bases=CHW[key],res={st:'',items:[]};
+    for(var bi=0;bi<bases.length;bi++){var base=bases[bi],titles=[];
+      try{for(var qi=0;qi<Math.min(2,p.fa.length);qi++){var r=await chHttp(base+'?action=query&list=search&srsearch='+encodeURIComponent(p.fa[qi])+'&srlimit=3&srnamespace=0&format=json&origin=*',{rt:20000});
+          if(!r.ok||!r.data||!r.data.query)throw new Error('x');(r.data.query.search||[]).forEach(function(s){if(titles.indexOf(s.title)<0)titles.push(s.title)})}
+        if(!titles.length){res.st='نتیجه‌ای نبود';return res}
+        var root=base.replace(/api\.php$/,'');
+        for(var ti=0;ti<Math.min(3,titles.length);ti++){var pg=await chHttp(base+'?action=parse&page='+encodeURIComponent(titles[ti])+'&prop=text&redirects=1&disableeditsection=1&format=json&origin=*',{rt:25000});
+          if(!pg.ok||!pg.data||!pg.data.parse)continue;var tx=chPlain(pg.data.parse.text['*']||pg.data.parse.text);
+          res.items.push({g:key==='shia'?'ویکی‌شیعه':'ویکی‌فقه',t:titles[ti],x:chSnip(tx,p.toks,1800),u:root+'index.php?title='+encodeURIComponent(titles[ti].replace(/ /g,'_'))})}
+        res.st=res.items.length?'':'نتیجه‌ای نبود';return res}catch(e){res.st='دسترسی ممکن نشد'}}
+    return res}
+
+  /* --- سایت‌های نور (آدرس جست‌وجو قابل تنظیم) --- */
+  async function chNoor(key,p){var c=chS(),tpl=c.u[key]||CHN[key],res={st:'',items:[]},qs=key==='qamoos'?[p.word||p.ar[0]||p.fa[0]]:[p.fa[0]];
+    if(!tpl||!qs[0]){res.st='آدرس جست‌وجو تنظیم نشده';return res}
+    try{var r=await chHttp(tpl.replace('{q}',encodeURIComponent(qs[0])),{text:true,rt:20000,headers:{'Accept':'text/html'}});
+      if(!r.ok||typeof r.data!=='string'){res.st='دسترسی ممکن نشد ('+(r.status||'؟')+')';return res}
+      var tx=chPlain(r.data),h=chScore(tx,p.toks,p.ph);
+      if(tx.length<300||!h.hit){res.st='متنی از نتایج استخراج نشد (احتمالاً صفحه با جاوااسکریپت ساخته می‌شود یا آدرس جست‌وجو باید اصلاح شود)';return res}
+      res.items.push({g:CHSRC.filter(function(x){return x[0]===key})[0][1],t:'نتایج جست‌وجوی «'+qs[0]+'»',x:chSnip(tx,p.toks,1800),u:tpl.replace('{q}',encodeURIComponent(qs[0]))})}catch(e){res.st='دسترسی ممکن نشد'}
+    return res}
+
+  /* --- رابط --- */
+  function chCss(){if(document.getElementById('chCss'))return;var s=document.createElement('style');s.id='chCss';
+    s.textContent='.chm{margin:8px 0;padding:10px 12px;border-radius:16px;line-height:2;font-size:14.5px;word-break:break-word}.chm.u{background:var(--emt);margin-inline-start:28px}.chm.a{background:var(--card,rgba(127,127,127,.08));margin-inline-end:6px}.chm sup.chr{color:var(--gold);font-weight:800;margin:0 1px}.chsrc{margin-top:8px;font-size:12.5px}.chsrc>div{padding:6px 0;border-top:1px solid rgba(127,127,127,.18)}.chsrc .on{font-weight:800}.chsrc a,.chsrc button{color:var(--em);text-decoration:underline;font-size:12.5px}.chin{display:flex;gap:8px;align-items:flex-end;position:sticky;bottom:0;padding:8px 0;background:var(--bg)}.chin textarea{flex:1;resize:none;min-height:46px;max-height:120px}.chtg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chtg label{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:var(--emt);font-size:12.5px}.chst{font-size:12.5px;color:var(--muted,#888);padding:4px 2px;white-space:pre-line}';
+    document.head.appendChild(s)}
+  function chMd(t,n){var h=esc(String(t||'')).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>').replace(/\[(\d{1,2})\]/g,function(m,d){return+d<=n?'<sup class="chr">'+fa2(d)+'</sup>':m}).replace(/\n/g,'<br>');return h}
+  function chRender(){var L=document.getElementById('chL');if(!L)return;var c=chS();
+    L.innerHTML=c.h.length?c.h.map(function(m,i){if(m.r==='u')return'<div class="chm u">'+esc(m.t)+'</div>';
+      var S=m.s||[],cited={};String(m.t).replace(/\[(\d{1,2})\]/g,function(a,d){cited[d]=1});
+      var sh=S.length?'<details class="chsrc"><summary class="muted">منابع بررسی‌شده ('+fa2(S.length)+')</summary>'+S.map(function(x,k){var l=x.u?'<a href="'+esc(x.u)+'" target="_blank" rel="noopener">باز کردن</a>':x.bk?'<button data-cb="'+esc(x.bk[0])+'|'+x.bk[1]+'">باز کردن در برنامه</button>':'';
+        return'<div class="'+(cited[k+1]?'on':'')+'">['+fa2(k+1)+'] '+esc(x.g)+' — '+esc(x.t)+' '+l+'</div>'}).join('')+'</details>':'';
+      return'<div class="chm a">'+chMd(m.t,S.length)+sh+'</div>'}).join(''):'<div class="muted" style="padding:14px 4px;line-height:2">سؤال دینی، تاریخی، قرآنی یا فقهی‌تان را بنویسید. پیش از پاسخ، منابع انتخاب‌شده (برنامه، ویکی‌شیعه، ویکی‌فقه و سایت‌های نور) بررسی می‌شوند و پاسخ با ارجاع به همان‌ها نوشته می‌شود.</div>';
+    var b=document.getElementById('tlBody');if(b)b.scrollTop=b.scrollHeight}
+  function chStat(t){var e=document.getElementById('chSt');if(e)e.textContent=t||''}
+  async function chAsk(q){if(chBusy)return;q=String(q||'').trim();if(!q)return;var c=chS();
+    if(!chKey()){chStat('ابتدا کلید API دیپ‌سیک یا توکن گیت‌هاب را در «تنظیمات» وارد کنید.');var d=document.getElementById('chSet');if(d)d.open=true;return}
+    chBusy=true;var btn=document.querySelector('[data-ch="send"]');if(btn)btn.disabled=true;
+    var hist=c.h.slice(-4).map(function(m){return(m.r==='u'?'کاربر: ':'دستیار: ')+String(m.t).slice(0,300)}).join(' | ');
+    c.h.push({r:'u',t:q});chRender();var qi=document.getElementById('chQ');if(qi)qi.value='';
+    var log=[];function st(x){log.push(x);chStat(log.join('\n'))}
+    try{
+      st('در حال برنامه‌ریزی جست‌وجو…');var p=await chPlan(q,hist);
+      var jobs=[],names=[];
+      if(c.src.app){names.push('برنامه');jobs.push(chApp(p).then(function(r){return{items:r,st:r.length?'':'موردی نبود'}}).catch(function(){return{items:[],st:'خطا'}}))}
+      ['shia','feqh'].forEach(function(k){if(c.src[k]){names.push(CHSRC.filter(function(x){return x[0]===k})[0][1]);jobs.push(chWiki(k,p).catch(function(){return{items:[],st:'خطا'}}))}});
+      ['quran','tarikh','qamoos'].forEach(function(k){if(c.src[k]){names.push(CHSRC.filter(function(x){return x[0]===k})[0][1]);jobs.push(chNoor(k,p).catch(function(){return{items:[],st:'خطا'}}))}});
+      st('در حال بررسی: '+(names.join('، ')||'—')+'…');
+      var R=await Promise.all(jobs),S=[],rep=[];
+      R.forEach(function(r,i){(r.items||[]).forEach(function(x){S.push(x)});rep.push(names[i]+': '+(r.items&&r.items.length?fa2(r.items.length)+' مورد':(r.st||'موردی نبود')))});
+      S=S.slice(0,14);log=['نتیجه‌ی بررسی منابع — '+rep.join(' | ')];chStat(log[0]);
+      var gh=chGH(chKey());
+      var sys='تو دستیار پژوهشی علوم اسلامی و شیعی هستی و به فارسی روان پاسخ می‌دهی. قواعد:\n۱) پاسخ را فقط بر پایه‌ی «منابع» بنویس و برای هر ادعا شماره‌ی منبع را به شکل [۱] یا [1] بیاور.\n۲) آیه، حدیث و عبارت عربی را فقط اگر عیناً در منابع آمده نقل کن؛ هرگز آیه، حدیث، سند یا نشانی کتاب نساز.\n۳) اگر منابع برای بخشی از سؤال کافی نیست، همین را صریح بگو و آنچه از دانش عمومی می‌گویی را با عبارت «از دانش عمومی (بدون منبع بالا)» جدا کن.\n۴) در مسائل فقهی که اختلاف نظر هست، فتوا نده و به مرجع تقلید و رساله ارجاع بده.\n۵) پاسخ را مرتب و کوتاه‌تر از ۳۵۰ کلمه بنویس.';
+      function mk(L){var cx=S.slice(0,L.n).map(function(x,i){return'['+(i+1)+'] ('+x.g+') '+x.t+'\n'+String(x.x).slice(0,L.x)}).join('\n\n');if(cx.length>L.t)cx=cx.slice(0,L.t);
+        var ms=[{role:'system',content:sys}];c.h.slice(-1-L.hn,-1).forEach(function(m){ms.push({role:m.r==='u'?'user':'assistant',content:String(m.t).slice(0,L.hc)})});
+        ms.push({role:'user',content:'منابع:\n'+(cx||'(هیچ منبعی پیدا نشد)')+'\n\nسؤال: '+q});return ms}
+      var LM=gh?{x:700,n:8,t:5000,hn:3,hc:400}:{x:1500,n:14,t:16000,hn:6,hc:1200};
+      st('در حال نوشتن پاسخ…');var ans;
+      try{ans=await chDS(mk(LM),{t:.3,max:1800})}catch(e0){if(!(gh&&e0&&e0.big))throw e0;LM={x:400,n:5,t:2500,hn:1,hc:200};ans=await chDS(mk(LM),{t:.3,max:1800})}
+      if(S.length>LM.n)S=S.slice(0,LM.n);
+      c.h.push({r:'a',t:ans.replace(/\[([۰-۹]{1,2})\]/g,function(m,d){return'['+d.replace(/[۰-۹]/g,function(x){return'۰۱۲۳۴۵۶۷۸۹'.indexOf(x)})+']'}),s:S.map(function(x){return{g:x.g,t:x.t,u:x.u||null,bk:x.bk||null}})});
+      if(c.h.length>30)c.h=c.h.slice(-30);sv();chRender();chStat(rep.join(' | '))
+    }catch(e){var m=e&&e.message==='NOKEY'?'کلید API وارد نشده است.':(e&&e.message)||'خطای ناشناخته';c.h.pop();sv();chRender();var qi2=document.getElementById('chQ');if(qi2)qi2.value=q;chStat('⚠ '+m)}
+    chBusy=false;var b2=document.querySelector('[data-ch="send"]');if(b2)b2.disabled=false}
+  function chatTool(){chCss();var c=chS();stop=function(){};
+    B.innerHTML='<details class="card" id="chSet"><summary><b>تنظیمات</b></summary><div class="muted" style="margin:8px 0;line-height:1.9">کلید API دیپ‌سیک (sk-…) یا توکن گیت‌هاب (github_pat_… با دسترسی Models: Read) فقط روی همین گوشی ذخیره می‌شود و فقط برای ارسال سؤال به همان سرویس استفاده می‌شود. با توکن گیت‌هاب، مدل DeepSeek از GitHub Models رایگان ولی با سقف کم استفاده می‌شود. توجه: در «پشتیبان‌گیری کامل» همراه سایر داده‌ها ممکن است ذخیره شود؛ آن فایل را برای کسی نفرستید.</div>'
+      +'<input class="fld" id="chK" type="password" autocomplete="off" placeholder="کلید دیپ‌سیک (sk-…) یا توکن گیت‌هاب" value="'+esc(chKey())+'" style="margin-bottom:6px"><input class="fld" id="chM" placeholder="نام مدل" value="'+esc(chGH(chKey())?(c.gm||CHGM[0]):c.m)+'" style="margin-bottom:6px">'
+      +'<div class="muted">منابعی که بررسی شوند:</div><div class="chtg">'+CHSRC.map(function(x){return'<label><input type="checkbox" data-sc="'+x[0]+'"'+(c.src[x[0]]?' checked':'')+'>'+x[1]+'</label>'}).join('')+'</div>'
+      +'<details style="margin-top:6px"><summary class="muted">آدرس جست‌وجوی سایت‌های نور (آزمایشی)</summary><div class="muted" style="margin:6px 0;line-height:1.9">به‌جای عبارت جست‌وجو بنویسید {q}. اگر سایت نتیجه نمی‌دهد، آدرس صفحه‌ی نتایج جست‌وجو را از مرورگر کپی و اینجا بگذارید.</div>'
+      +['quran','tarikh','qamoos'].map(function(k){return'<input class="fld" data-un="'+k+'" placeholder="'+CHSRC.filter(function(x){return x[0]===k})[0][1]+'" value="'+esc(c.u[k]||CHN[k])+'" style="margin-bottom:6px;direction:ltr">'}).join('')+'</details>'
+      +'<button class="btn ghost" data-ch="clear" style="width:100%;margin-top:8px">پاک کردن گفتگو</button></details>'
+      +'<div id="chL"></div><div class="chst" id="chSt"></div><div class="chin"><textarea class="fld" id="chQ" rows="2" placeholder="سؤال خود را بنویسید…"></textarea><button class="btn" data-ch="send">ارسال</button></div>';
+    chRender();
+    B.onclick=function(e){var x=e.target.closest('[data-ch]');
+      if(x){if(x.dataset.ch==='send')chAsk(document.getElementById('chQ').value);else if(x.dataset.ch==='clear'){c.h=[];sv();chRender();chStat('')}return}
+      var o=e.target.closest('[data-cb]');if(o){var a=o.dataset.cb.split('|');openBookAt(a[0],+a[1])}};
+    B.onchange=function(e){var t=e.target;
+      if(t.id==='chK'){try{localStorage.setItem(CHK,t.value.trim())}catch(x){}var mi=document.getElementById('chM');if(mi)mi.value=chGH(t.value.trim())?(c.gm||CHGM[0]):c.m}
+      else if(t.id==='chM'){if(chGH(chKey()))c.gm=t.value.trim()||CHGM[0];else c.m=t.value.trim()||CHMODELS[0];sv()}
+      else if(t.dataset&&t.dataset.sc){c.src[t.dataset.sc]=t.checked;sv()}
+      else if(t.dataset&&t.dataset.un){c.u[t.dataset.un]=t.value.trim();sv()}};
+    B.oninput=null;
+    var qi=document.getElementById('chQ');if(qi)qi.onkeydown=function(e){if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();chAsk(qi.value)}}}
+
+
  var TOOLS=[
   {id:'planner',t:'برنامه‌ریزی روزانه',ic:'<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M9 15l2 2 4-4"/></svg>',f:planner},
   {id:'kids',t:'کودکان',ic:'<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="M9.5 8.5h.01M14.5 8.5h.01M10 11c1 1 3 1 4 0M7 20c0-3 2-5 5-5s5 2 5 5"/></svg>',f:kids},
@@ -1784,6 +1945,7 @@ input,select{background:var(--c2)!important;border:1px solid var(--bd)!important
   {id:'hday',t:'حدیث روز',ic:IC.h,f:hday},
   {id:'amal',t:'اعمال شب و روز',ic:IC.a,f:amal},
   {id:'ahkam',t:'احکام و خمس',ic:IC.k,f:ahkam},
+  {id:'chat',t:'پرسش‌وپاسخ هوشمند',ic:IC.chat,f:chatTool},
   {id:'backup',t:'پشتیبان‌گیری کامل',ic:IC.b,f:backup}];
  function closeT(){if(stop){try{stop()}catch(e){}stop=null}B.onclick=null;B.oninput=null;B.onchange=null;sh.classList.remove('on');cur=null}
  function openT(id){var t=TOOLS.filter(function(x){return x.id===id})[0];if(!t)return;if(t.go){t.go();return}if(stop){try{stop()}catch(e){}stop=null}B.onclick=null;B.oninput=null;B.onchange=null;cur=id;B.classList.remove('qrx');document.getElementById('tlTitle').textContent=t.t;B.scrollTop=0;try{t.f()}catch(e){window.__show&&__show('TOOL '+id+': '+e.message)}sh.classList.add('on')}
@@ -1796,7 +1958,7 @@ input,select{background:var(--c2)!important;border:1px solid var(--bd)!important
  document.body.appendChild(DWo);document.body.appendChild(DWa);
  var dwSt={};
  function dwFill(){var cv='<button class="dwi" data-dw="conv"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></i><span>تبدیل تاریخ و تنظیم ماه قمری</span></button>';
-  var G=[['عمومی',['conv','planner','diary','kids','sapp','sfile','backup','age','days','calc']],['مذهبی',['quran','khatm','doa','hday','amal','ahkam','tasbih','qibla','qaza','abjad']],['پژوهشی',['fish','art','tarikh']]],by={},used={},h='',bt=function(t){return'<button class="dwi" data-tl="'+t.id+'"><i>'+t.ic+'</i><span>'+t.t+'</span></button>'};
+  var G=[['عمومی',['conv','planner','diary','kids','sapp','sfile','backup','age','days','calc']],['مذهبی',['quran','khatm','doa','hday','amal','ahkam','tasbih','qibla','qaza','abjad']],['پژوهشی',['fish','art','chat','tarikh']]],by={},used={},h='',bt=function(t){return'<button class="dwi" data-tl="'+t.id+'"><i>'+t.ic+'</i><span>'+t.t+'</span></button>'};
   TOOLS.forEach(function(t){by[t.id]=t});
   var gh=function(n,i){return'<button class="dwg" data-dg="'+i+'" aria-expanded="'+(!!dwSt[i])+'"><span>'+n+'</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="dwb'+(dwSt[i]?' on':'')+'">'};
   G.forEach(function(g,gi){h+=gh(g[0],gi);g[1].forEach(function(id){if(id==='conv'){h+=cv;return}if(by[id]){used[id]=1;h+=bt(by[id])}});h+='</div>'});
