@@ -745,6 +745,25 @@ const dec=s=>s.indexOf('&')<0?s:s.replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').re
  function ensureIdx(){if(sidx)return Promise.resolve();if(sidxP)return sidxP;const v=sidxV;
   const p=sidxP=buildIdxAsync(v).then(A=>{if(A&&v===sidxV)sidx=A;if(sidxP===p)sidxP=null}).catch(e=>{console.warn(e);if(v===sidxV&&!sidx)sidx=[];if(sidxP===p)sidxP=null});return p}
  async function idxReady(){while(!sidx)await ensureIdx()}
+/* ---- محل دقیق نتیجه: جلد و صفحه (مشترک بین جستجوی کتاب‌ها و دستیار شفیع) ---- */
+const TOCC={};
+const tshVolRe=t=>/^\s*(?:ال)?(?:جلد|مجلد|جزء)(?:\s|$|[:\-–.\d۰-۹])/.test(nz(String(t||'')));
+async function tshTocLoad(id){if(TOCC[id])return TOCC[id];let toc=[];
+ try{const L=LIB.find(x=>x.id===id);
+  if(id==='tsh')toc=[];
+  else if(typeof NATB!=='undefined'&&NATB&&L&&L.u&&TBK){const m=await TBK.getBook({id});toc=JSON.parse(m.toc||'[]')}
+  else toc=(gbOf(id).toc)||[]}catch(e){toc=[]}
+ toc=toc.filter(e=>Array.isArray(e)).map(e=>[e[0]|0,String(e[1]||''),e[2]|0]).sort((a,b)=>a[2]-b[2]);return TOCC[id]=toc}
+async function tshTocFor(es){const ids=[];for(const e of es){if(e&&e.k==='b'&&LIB[e.li]){const id=LIB[e.li].id;if(!TOCC[id]&&!ids.includes(id))ids.push(id)}}await Promise.all(ids.map(id=>tshTocLoad(id)))}
+function tshLoc(id,pi){const toc=TOCC[id];if(!toc)return null;let v=null,sc=null,any=false;
+ for(let i=0;i<toc.length;i++){const e=toc[i],isv=e[0]<=1&&tshVolRe(e[1]);if(isv)any=true;if(e[2]>pi)continue;if(isv)v=e;else if(e[0]>=1)sc=e}
+ const cl=x=>String(x).replace(/\s+/g,' ').trim();
+ return{v:v?cl(v[1]).slice(0,28):'',vs:v?v[2]:0,any,sec:sc?cl(sc[1]).slice(0,60):''}}
+function tshLocTxt(id,pi,wsec){const L=tshLoc(id,pi),p=fa(pi+1);if(!L)return'صفحه‌ی '+p;
+ let s=L.v?fa(L.v)+'، صفحه‌ی '+p:(L.any?'صفحه‌ی '+p:'تک‌جلدی، صفحه‌ی '+p);
+ if(L.v&&pi>=L.vs)s+=' (صفحه‌ی '+fa(pi-L.vs+1)+' این جلد)';
+ if(wsec&&L.sec)s+=' · «'+L.sec+'»';return s}
+
 let RH=null;
 const FS={q:'',mode:'all',scope:'all',sort:'rel',lim:40,re:null,hre:null,res:[],cnt:{all:0},ws:[]};
 const sk=e=>e.k==='b'?LIB[e.li].id:'tsh',scLab=t=>t.replace(/\s*[(（].*$/,''),escRe=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -804,12 +823,12 @@ async function srch(ws,neg,comp,my){
  FS.res=R.map(x=>x.e);FS.ws=ws;FS.ph=ph;FS.re=comp?mkLoose(ws,FS.mode==='ph'):mkRe(ws,FS.mode==='ph');
  if(comp){FS.pre=mkLoose(ws,FS.mode==='ph');FS.hre=new RegExp(FS.pre.source,'g')}
  else{FS.pre=null;const parts=(FS.mode==='ph'?[ph]:ws.slice().sort((a,b)=>b.length-a.length)).map(w=>escRe(esc(w)));FS.hre=new RegExp(parts.join('|'),'g')}
- FS.busy=0;scopeBar();renderRes()}
+ FS.busy=0;try{await tshTocFor(FS.res.slice(0,FS.lim+60))}catch(e){}if(my!==FS.tok)return;scopeBar();renderRes()}
 function renderRes(){const out=$('#out');if(FS.re===null||FS.busy)return;const R=FS.res,ws=FS.ws,show=R.slice(0,FS.lim);out._r=R;
  const snip=t=>{let p=-1;for(const w of(FS.mode==='ph'?[FS.ph]:ws)){const i=t.indexOf(w);if(i>=0&&(p<0||i<p))p=i}if(p<0&&FS.pre){FS.pre.lastIndex=0;const m=FS.pre.exec(t);if(m)p=m.index}if(p<0)p=0;const a=Math.max(0,p-60),b=Math.min(t.length,p+140),s=esc(t.slice(a,b)).replace(FS.hre,m=>'<mark>'+m+'</mark>');return(a?'… ':'')+s+(b<t.length?' …':'')};
  $('#fsum').innerHTML='<span class="muted">'+fa(R.length+(FS.more||0))+' نتیجه'+(FS.scope==='all'?'':' در این کتاب')+(FS.auto?' · بدون توجه به فاصله و نیم‌فاصله':'')+'</span><select id="fso" class="fld" aria-label="مرتب‌سازی نتایج"><option value="rel"'+(FS.sort==='rel'?' selected':'')+'>مرتبط‌ترین</option><option value="ord"'+(FS.sort==='ord'?' selected':'')+'>ترتیب کتاب</option></select>';
  out.innerHTML=R.length?show.map((e,i)=>{let w;
-  if(e.k==='g'){const g=MN[e.mi].groups[e.gi];w=HM[e.mi]+' · '+(g.k==='day'?fa(g.key)+' '+HM[e.mi]:g.k==='intro'?'خلاصه‌ی ماه':g.key)}else if(e.k==='n')w='پی‌نوشت '+fa(e.n);else if(e.k==='b')w=LIB[e.li].t+' · صفحه‌ی '+fa(e.pi+1)+(e.ty==='h'?' · عنوان':e.ty==='f'?' · پاورقی':'');else w='مقدمه';
+  if(e.k==='g'){const g=MN[e.mi].groups[e.gi];w=HM[e.mi]+' · '+(g.k==='day'?fa(g.key)+' '+HM[e.mi]:g.k==='intro'?'خلاصه‌ی ماه':g.key)}else if(e.k==='n')w='پی‌نوشت '+fa(e.n);else if(e.k==='b')w=LIB[e.li].t+' · '+tshLocTxt(LIB[e.li].id,e.pi)+(e.ty==='h'?' · عنوان':e.ty==='f'?' · پاورقی':'');else w='مقدمه';
   return'<button class="res" data-s="'+i+'"><b>'+esc(w)+'</b><p>'+snip(e.t)+'</p></button>'}).join('')+(R.length+(FS.more||0)>show.length?'<button class="btn ghost fmore" data-fmore>نمایش بیشتر ('+fa(R.length+(FS.more||0)-show.length)+' نتیجه‌ی دیگر)</button>':''):'<div class="empty">نتیجه‌ای پیدا نشد.<br><span class="muted">حالت «هر کلمه» را امتحان کنید یا دامنه را روی «همه» بگذارید.</span>'+(!FS.sp&&!FS.auto?'<button class="btn ghost" data-fwide style="margin-top:10px">جستجوی بدون توجه به فاصله و نیم‌فاصله</button>':'')+'</div>'}
 function doSearch(q){FS.q=q;FS.lim=40;FS.K=400;FS.wide=false;runSearch()}
 Object.assign(FS,{tok:0,busy:0,ty:'all',cat:'all',ww:false,sp:false,ex:false,fo:false,auto:false,pre:null,K:400,more:0});
@@ -1775,10 +1794,11 @@ input,select{background:var(--c2)!important;border:1px solid var(--bd)!important
   function chCU(){var u=chUs();return u||(chGQ(chKs())?'https://api.groq.com/openai/v1':chKs()?'':DEFU)}
   function chCM(c){return(chDevOn()&&c.cm)||(chGQ(chKs())?'llama-3.3-70b-versatile':(chKs()&&!chUs())?'':DEFM)}
   function chMV(c){var k=chKey();return chCU()?chCM(c):chGH(k)?(c.gm||CHGM[0]):chOR(k)?(c.om||CHOM[0]):c.m}
-  var CHSRC=[['app','کتاب‌های برنامه'],['shia','ویکی‌شیعه'],['feqh','ویکی‌فقه'],['quran','قرآن نور'],['tarikh','جامع تاریخ'],['qamoos','قاموس نور'],['eshia','کتابخانه اهل‌بیت']];
+  var CHSRC=[['app','کتاب‌های برنامه'],['shia','ویکی‌شیعه'],['feqh','ویکی‌فقه'],['quran','قرآن نور'],['tarikh','جامع تاریخ'],['qamoos','قاموس نور'],['eshia','کتابخانه اهل‌بیت'],['ablib','مکتبة أهل البیت (ablibrary)'],['maaref','معارف قرآن'],['pasokh','پاسخگو'],['esra','اسرا (esra.ir)']];
   var CHW={shia:['https://fa.wikishia.net/api.php','https://fa.wikishia.net/w/api.php'],feqh:['https://wikifeqh.ir/api.php','https://wikifeqh.ir/w/api.php']};
   var CHN={quran:'https://quran.inoor.ir/fa/search/?q={q}',tarikh:'https://tarikh.inoor.ir/fa/search/?q={q}',qamoos:'https://qamoos.inoor.ir/fa/search/?q={q}',eshia:'https://lib.eshia.ir/search/{q}'};
   var CHSTOP=/^(که|این|آن|را|از|در|به|با|برای|یا|هم|است|بود|شد|می|های|ها|چه|چرا|چگونه|آیا|کدام|کجا|کی|چیست|هست|نیست|بر|تا|اگر|ولی|اما|خود|یک|هر|بعد|قبل|درباره|مورد|بیان|بگو|بگویید|توضیح|بده|بدهید|لطفا|لطفاً|او|من|ما|شما|آنها|ان|هیچ|همه|باید|دارد|دارند|داشت|کرد|کنند|کند|بود|بودند|ماجرای|اهمیت|موضوع|مطلب|درباره‌ی|چیست|کیست|کدامند|وجود|نظر|دلیل|علت|معنی|معنا|یعنی)$/;
+  var CHN2={ablib:['https://ablibrary.net/search?query={q}'],maaref:['https://maarefquran.org/?s={q}','http://maarefquran.org/?s={q}','https://maarefquran.org/search?q={q}','https://maarefquran.org/search/{q}'],pasokh:['https://www.pasokhgoo.ir/search/node/{q}'],esra:['https://esra.ir/search?q={q}']};
   var chBusy=false,chQC=null,chEC=null,chPend=false,chTy=null,chTm=null;
   function chS(){var c=TS.ch=TS.ch||{};c.m=c.m||CHMODELS[0];c.src=c.src||{};CHSRC.forEach(function(x){if(c.src[x[0]]==null)c.src[x[0]]=true});c.h=c.h||[];c.u=c.u||{};return c}
   function chKey(){return chKs()||DEFK}
@@ -1831,14 +1851,58 @@ input,select{background:var(--c2)!important;border:1px solid var(--bd)!important
 
   /* --- برنامه‌ریزی جست‌وجو --- */
   async function chPlan(q,hist){
-    var t='',fl=0;try{t=await chDS([{role:'system',content:'تو برنامه‌ریز جست‌وجو برای پایگاه‌های علوم اسلامی و شیعی هستی. فقط و فقط یک JSON معتبر برگردان، بدون هیچ توضیح اضافه.'},{role:'user',content:(hist?'زمینه‌ی گفتگو: '+hist+'\n':'')+'سؤال: '+q+'\n\nقالب خروجی:\n{"fa":["حداکثر ۳ عبارت کوتاه فارسی برای جست‌وجو در ویکی و متن کتاب‌ها"],"ar":["حداکثر ۳ واژه یا عبارت کلیدی عربی برای قرآن، حدیث و لغت"],"word":"یک واژه‌ی کلیدی برای فرهنگ لغت یا خالی"}'}],{t:0,max:300,rt:30000,model:chCU()&&chDevOn()?chS().pm:undefined})}catch(e){if(e&&e.message==='NOKEY'||/کلید|اعتبار|توکن|سهمیه|سقف|گیت‌هاب|OpenRouter/.test(e.message))throw e;fl=1}
+    var t='',fl=0;try{t=await chDS([{role:'system',content:'تو برنامه‌ریز جست‌وجو برای پایگاه‌های علوم اسلامی و شیعی هستی. فقط و فقط یک JSON معتبر برگردان، بدون هیچ توضیح اضافه.'},{role:'user',content:(hist?'زمینه‌ی گفتگو: '+hist+'\n':'')+'سؤال: '+q+'\n\nقالب خروجی:\n{"fa":["حداکثر ۳ عبارت کوتاه فارسی برای جست‌وجو در ویکی و متن کتاب‌ها"],"ar":["حداکثر ۳ واژه یا عبارت کلیدی عربی برای قرآن، حدیث و لغت"],"word":"یک واژه‌ی کلیدی برای فرهنگ لغت یا خالی"}'}],{t:0,max:300,rt:8000,model:chCU()&&chDevOn()?chS().pm:undefined})}catch(e){if(e&&e.message==='NOKEY'||/کلید|اعتبار|توکن|سهمیه|سقف|گیت‌هاب|OpenRouter/.test(e.message))throw e;fl=1}
     var j=chJson(t)||{};var fa=(j.fa||[]).filter(Boolean).slice(0,3),ar=(j.ar||[]).filter(Boolean).slice(0,3);
     if(!fa.length)fa=[chTok(q).slice(0,4).join(' ')||q];
     var all=chTok(fa.concat(ar).join(' '));if(all.length<2)all=all.concat(chTok(q).filter(function(w){return all.indexOf(w)<0}));
     return{fl:fl,fa:fa,ar:ar,word:String(j.word||'').trim(),toks:all,ph:fa.concat(ar).map(function(p){return NZs(p)}).filter(function(p){return p.length>3})}}
 
   /* --- جست‌وجوی داخل برنامه: رویدادها، قرآن، کتاب‌ها --- */
-  async function chApp(p){var out=[],tk=p.toks;if(!tk.length)return out;
+  /* --- جمع‌آوری نتیجه‌ی منابع: منتظر کندترین منبع نمی‌مانیم --- */
+  function chGather(jobs,tms){return new Promise(function(res){var out=new Array(jobs.length),done=0,fin=false,T0=Date.now(),gr=null,hard=null;
+    function end(){if(fin)return;fin=true;clearTimeout(gr);clearTimeout(hard);res(out.map(function(r){return r||{items:[],st:'زمان‌بر شد'}}))}
+    if(!jobs.length)return end();hard=setTimeout(end,5500);
+    jobs.forEach(function(j,i){j.then(function(r){out[i]=r;tms[i]=Date.now()-T0;done++;if(done>=jobs.length)end();else if(!gr&&r&&r.items&&r.items.length)gr=setTimeout(end,3000)})})})}
+  /* --- برش متن اطراف کلمه (بدون وابستگی به اعراب) --- */
+  function chSnip2(txt,T,len){try{var re=mkLoose(T,false),m;re.lastIndex=0;while((m=re.exec(txt))){if(!m[0]){re.lastIndex++;continue}
+      var a=Math.max(0,Math.min(m.index-Math.floor(len/4),txt.length-len));return(a>0?'… ':'')+txt.slice(a,a+len)}}catch(e){}return chSnip(txt,T,len)}
+  /* --- جست‌وجوی سریع روی ایندکس درون‌حافظه‌ای (همان ایندکس تب جستجو) --- */
+  async function chIdxScan(T,PH){var nT=T.length,df=T.map(function(){return 0}),H=[],N=0,t0=performance.now(),A=sidx;
+    for(var i=0;i<A.length;i++){var e=A[i];if(e.k!=='b')continue;var ty=e.ty||'x';if(ty!=='x'&&ty!=='h')continue;if(ty==='x')N++;
+      var t=e.t,c=null,hit=0;
+      for(var j=0;j<nT;j++){var w=T[j],k=t.indexOf(w);if(k<0)continue;var n=0;while(k>=0&&n<4){n++;k=t.indexOf(w,k+w.length)}if(!c)c=new Array(nT).fill(0);c[j]=n;hit++;df[j]++}
+      if(hit)H.push({e:e,c:c,h:hit});
+      if((i&2047)===2047&&performance.now()-t0>10){await chYield();t0=performance.now()}}
+    var need=Math.min(2,nT),best={};
+    H.forEach(function(r){if(r.h<need)return;var e=r.e,s=0;
+      for(var j=0;j<nT;j++)if(r.c[j])s+=Math.log(2+(N+1)/(df[j]+1))*(1+Math.log(r.c[j]));
+      s*=0.4+0.6*(r.h/nT);if(PH.some(function(ph){return e.t.indexOf(ph)>=0}))s*=1.8;if(e.ty==='h')s*=1.4;s/=1+e.t.length/5000;
+      var id=LIB[e.li]&&LIB[e.li].id;if(!id)return;var key=id+':'+e.pi;if(!best[key]||best[key].s<s)best[key]={id:id,pi:e.pi,s:s}});
+    return Object.keys(best).map(function(k){return best[k]})}
+  /* --- کتاب‌های اضافه‌شده (ذخیره‌ی بومی) --- */
+  async function chNatScan(T){if(typeof NATB==='undefined'||!NATB||typeof TBK==='undefined'||!TBK)return[];if(!LIB.some(function(b){return b.u}))return[];
+    try{var P=T.join(' '),nr=await Promise.race([TBK.search({W:T,N:[],P:P,mode:'any',ww:false,comp:false,ty:'all',books:null,scope:'all',ex:false,rw:T,rph:P,K:40,sort:'rel'}),new Promise(function(r){setTimeout(function(){r(null)},3500)})]);
+      if(!nr||!nr.rows)return[];return nr.rows.filter(function(r){return r.ty!==1}).map(function(r){return{id:r.b,pi:r.p,s:r.sc,t:r.t,nat:1}})}catch(e){return[]}}
+  async function chApp(p){var tk=p.toks||[];if(!tk.length)return[];
+    var T=[];tk.forEach(function(w){w=nz(String(w));if(w.length>1&&T.indexOf(w)<0)T.push(w)});if(!T.length)return[];
+    var PH=(p.ph||[]).map(function(x){return nz(String(x))}).filter(function(x){return x.length>3});
+    var natP=chNatScan(T),cand=null;
+    try{if(typeof sidx!=='undefined'&&!sidx&&typeof ensureIdx==='function'){await Promise.race([ensureIdx(),new Promise(function(r){setTimeout(r,4000)})])}
+      if(typeof sidx!=='undefined'&&sidx&&sidx.length)cand=await chIdxScan(T,PH)}catch(e){console.warn('chApp idx',e)}
+    if(!cand)return await chAppSlow(p);
+    var nat=await natP;
+    var mx=0,mn=0;cand.forEach(function(r){if(r.s>mx)mx=r.s});nat.forEach(function(r){if(r.s>mn)mn=r.s});
+    cand.forEach(function(r){r.s=mx?r.s/mx:0});nat.forEach(function(r){r.s=mn?0.9*r.s/mn:0});
+    var all=cand.concat(nat).sort(function(a,b){return b.s-a.s}),per={},top=[];
+    for(var i=0;i<all.length&&top.length<5;i++){var r=all[i];if(!LIB.some(function(b){return b.id===r.id}))continue;per[r.id]=(per[r.id]||0)+1;if(per[r.id]>3)continue;top.push(r)}
+    var items=[];
+    for(var k=0;k<top.length;k++){var r=top[k],L0=LIB.find(function(b){return b.id===r.id});try{await tshTocLoad(r.id)}catch(e){}
+      var raw=r.t||'';if(!r.nat){try{raw=gbOf(r.id).pages[r.pi]||''}catch(e){raw=r.t||''}}
+      var pl=chPlain(String(raw||''));if(!pl)pl=String(r.t||'');
+      var loc=tshLocTxt(r.id,r.pi),L2=tshLoc(r.id,r.pi),se=L2&&L2.sec||'';
+      items.push({g:'کتاب‌های برنامه',t:L0.t+' — '+loc+(se?' — بخش «'+se+'»':''),x:chSnip2(pl,T,1000),sc:r.s,bk:[r.id,r.pi],l:loc,bt:L0.t,se:se})}
+    return items}
+  async function chAppSlow(p){var out=[],tk=p.toks;if(!tk.length)return out;
     
     try{var L=LIB.filter(function(x){return x.id!=='tsh'}),cand=L.map(function(b){return{b:b,s:chScore(b.t||'',tk,p.ph).s}}).sort(function(a,b){return b.s-a.s}).slice(0,8),pr=[];
       for(var ci=0;ci<cand.length;ci++){var b=cand[ci].b,D=null;try{D=await bookDataA(b.id)}catch(e){}
@@ -1865,77 +1929,97 @@ input,select{background:var(--c2)!important;border:1px solid var(--bd)!important
     return res}
 
   /* --- سایت‌های نور (آدرس جست‌وجو قابل تنظیم) --- */
-  async function chNoor(key,p){var c=chS(),tpl=c.u[key]||CHN[key],res={st:'',items:[]},qs=key==='qamoos'?[p.word||p.ar[0]||p.fa[0]]:[p.fa[0]];
-    if(!tpl||!qs[0]){res.st='آدرس جست‌وجو تنظیم نشده';return res}
-    try{var r=await chHttp(tpl.replace('{q}',encodeURIComponent(qs[0])),{text:true,rt:10000,headers:{'Accept':'text/html'}});
-      if(!r.ok||typeof r.data!=='string'){res.st='دسترسی ممکن نشد ('+(r.status||'؟')+')';return res}
-      var tx=chPlain(r.data),h=chScore(tx,p.toks,p.ph);
-      if(tx.length<300||!h.hit){res.st='متنی از نتایج استخراج نشد (احتمالاً صفحه با جاوااسکریپت ساخته می‌شود یا آدرس جست‌وجو باید اصلاح شود)';return res}
-      var bk='';if(key==='eshia'){var am=r.data.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi)||[],bs=[];am.forEach(function(a){var t=chPlain(a).replace(/\s+/g,' ').trim();if(t.length>=3&&t.length<=80&&/href=["']?[^"'>]*\d/i.test(a)&&bs.indexOf(t)<0&&!/^(صفحه|بعد|قبل|جستجو|ورود|خانه)/.test(t))bs.push(t)});bk=bs.slice(0,6).join(' | ')}
+  async function chNoor(key,p){var c=chS(),tpls=(c.u[key]?[c.u[key]]:(CHN2[key]||[CHN[key]])).filter(Boolean),res={st:'',items:[]},qs=key==='qamoos'?[p.word||p.ar[0]||p.fa[0]]:key==='ablib'?[p.ar[0]||p.fa[0]]:[p.fa[0]];
+    if(!tpls.length||!qs[0]){res.st='آدرس جست‌وجو تنظیم نشده';return res}
+    try{var rs=await Promise.all(tpls.map(function(tpl){return chHttp(tpl.replace('{q}',encodeURIComponent(qs[0])),{text:true,rt:8000,headers:{'Accept':'text/html'}}).then(function(r){return{tpl:tpl,r:r}}).catch(function(){return null})}));
+      var bst=null,code=0;rs.forEach(function(x){if(!x||!x.r)return;if(!code&&x.r.status)code=x.r.status;if(!x.r.ok||typeof x.r.data!=='string')return;var tx=chPlain(x.r.data),h=chScore(tx,p.toks,p.ph);if(tx.length<300||!h.hit)return;var sc=h.hit*1000+Math.min(h.s,999);if(!bst||sc>bst.sc)bst={sc:sc,tx:tx,tpl:x.tpl,html:x.r.data}});
+      if(!bst){res.st=code&&code>=400?'دسترسی ممکن نشد ('+code+')':'متنی از نتایج استخراج نشد (احتمالاً صفحه با جاوااسکریپت ساخته می‌شود یا آدرس جست‌وجو باید اصلاح شود)';return res}
+      var tx=bst.tx,tpl=bst.tpl,bk='';if(key==='eshia'){var am=bst.html.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi)||[],bs=[];am.forEach(function(a){var t=chPlain(a).replace(/\s+/g,' ').trim();if(t.length>=3&&t.length<=80&&/href=["']?[^"'>]*\d/i.test(a)&&bs.indexOf(t)<0&&!/^(صفحه|بعد|قبل|جستجو|ورود|خانه)/.test(t))bs.push(t)});bk=bs.slice(0,6).join(' | ')}
       res.items.push({g:CHSRC.filter(function(x){return x[0]===key})[0][1],t:key==='eshia'?('کتابخانه اهل‌بیت'+(bk?' — کتاب‌های یافت‌شده: '+bk:'')):'نتایج جست‌وجوی «'+qs[0]+'»',x:chSnip(tx,p.toks,1800),u:tpl.replace('{q}',encodeURIComponent(qs[0]))})}catch(e){res.st='دسترسی ممکن نشد'}
     return res}
 
   /* --- رابط --- */
   function chCss(){if(document.getElementById('chCss'))return;var s=document.createElement('style');s.id='chCss';
     s.textContent='.chtop{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 10px}.chti{font-weight:800;font-size:15px;color:var(--em);display:flex;align-items:center;gap:6px}.chti i{width:8px;height:8px;border-radius:50%;background:var(--gold,#c9a227);display:inline-block;box-shadow:0 0 0 3px rgba(201,162,39,.2)}.chtb button{background:none;border:0;opacity:.45;font-size:15px;padding:4px 8px;cursor:pointer;color:inherit}.chtb button:active{opacity:.9}#chL{display:flex;flex-direction:column;padding-bottom:6px}.chm{margin:5px 0;padding:10px 14px;line-height:2;font-size:14.5px;word-break:break-word;max-width:88%;animation:chin .25s ease}@keyframes chin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}.chm.u{align-self:flex-start;background:var(--em);color:#fff;border-radius:18px 18px 18px 5px}.chm.a{align-self:flex-end;background:var(--card,rgba(127,127,127,.08));border:1px solid rgba(127,127,127,.15);border-radius:18px 18px 5px 18px;box-shadow:0 1px 6px rgba(0,0,0,.05)}.chm sup.chr{color:var(--gold);font-weight:800;margin:0 1px}.chsrc{margin-top:8px;font-size:12.5px}.chsrc>div{padding:6px 0;border-top:1px solid rgba(127,127,127,.18)}.chsrc .on{font-weight:800}.chsrc a,.chsrc button{color:var(--em);text-decoration:underline;font-size:12.5px}.chwel{text-align:center;padding:28px 10px 12px}.chwel b{display:block;font-size:17px;margin-bottom:6px;color:var(--em)}.chwel span{font-size:13px;opacity:.65;line-height:1.9;display:block;margin-bottom:14px}.chsg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.chsg button{padding:8px 14px;border-radius:999px;border:1px solid rgba(127,127,127,.25);background:var(--card,transparent);color:inherit;font-size:13px;cursor:pointer}.chsg button:active{background:var(--emt)}.chin{display:flex;gap:8px;align-items:flex-end;position:sticky;bottom:0;padding:10px 0 8px;background:var(--bg)}.chin textarea{flex:1;resize:none;min-height:46px;max-height:120px;border-radius:24px!important;padding:11px 16px!important;line-height:1.7}.chsend{width:46px;height:46px;border-radius:50%;border:0;background:var(--em);color:#fff;font-size:18px;cursor:pointer;flex:none;transform:scaleX(-1)}.chsend:disabled{opacity:.4}.chtg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chtg label{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:var(--emt);font-size:12.5px}.chdots{display:flex;gap:5px;align-items:center;padding:14px 18px}.chdots i{width:7px;height:7px;border-radius:50%;background:var(--em);opacity:.3;animation:chdt 1.2s infinite}.chdots i:nth-child(2){animation-delay:.2s}.chdots i:nth-child(3){animation-delay:.4s}@keyframes chdt{0%,60%,100%{opacity:.25;transform:none}30%{opacity:1;transform:translateY(-4px)}}.chst{font-size:12px;opacity:.55;padding:2px 6px;white-space:pre-line;text-align:center}';
+    s.textContent+='.chm{animation:none!important}.chhl{margin:0 0 8px}.chhr{display:flex;align-items:center;gap:6px;border-top:1px solid rgba(127,127,127,.18)}.chhr button:first-child{flex:1;text-align:right;background:none;border:0;padding:9px 2px;color:inherit;cursor:pointer;font-size:13.5px}.chhr button:last-child{background:none;border:0;opacity:.5;padding:6px 10px;cursor:pointer;color:inherit}.chdoc{margin-top:8px;padding-top:6px;border-top:1px dashed rgba(127,127,127,.35);font-size:13px;line-height:1.9}.chdoc button{background:none;border:0;color:var(--em);font-size:13px;padding:0 4px;cursor:pointer;text-decoration:underline}';
     document.head.appendChild(s)}
   function chMd(t,n){var h=esc(String(t||'')).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>').replace(/\[(\d{1,2})\]/g,function(m,d){return+d<=n?'<sup class="chr">'+fa2(d)+'</sup>':m}).replace(/\n/g,'<br>');return h}
   function chRender(){var L=document.getElementById('chL');if(!L)return;var c=chS();
     L.innerHTML=c.h.length?c.h.map(function(m,i){if(m.r==='u')return'<div class="chm u">'+esc(m.t)+'</div>';
       var typ=chTy&&chTy.i===i,mt=typ?String(m.t).slice(0,chTy.n):m.t,S=m.s||[],cited={};String(m.t).replace(/\[(\d{1,2})\]/g,function(a,d){cited[d]=1});
-      var sh=S.length?'<details class="chsrc"><summary class="muted">منابع بررسی‌شده ('+fa2(S.length)+')</summary>'+S.map(function(x,k){var l=x.u?'<a href="'+esc(x.u)+'" target="_blank" rel="noopener">باز کردن</a>':x.bk?'<button data-cb="'+esc(x.bk[0])+'|'+x.bk[1]+'">باز کردن در برنامه</button>':'';
+      var dc='';if(!typ){var dl=[];S.forEach(function(x,k){if(x.bk&&cited[k+1])dl.push('<div>📖 ['+fa2(k+1)+'] <b>'+esc(x.bt||x.t)+'</b>'+(x.l?' — '+esc(x.l):'')+(x.se?' · «'+esc(x.se)+'»':'')+' <button data-cb="'+esc(x.bk[0])+'|'+x.bk[1]+'">باز کردن</button></div>')});if(dl.length)dc='<div class="chdoc"><b>مستندات از کتاب‌های برنامه</b>'+dl.join('')+'</div>'}
+      var sh=S.length?'<details class="chsrc"'+(S.some(function(x){return x.bk})?' open':'')+'><summary class="muted">منابع بررسی‌شده ('+fa2(S.length)+')</summary>'+S.map(function(x,k){var l=x.u?'<a href="'+esc(x.u)+'" target="_blank" rel="noopener">باز کردن</a>':x.bk?'<button data-cb="'+esc(x.bk[0])+'|'+x.bk[1]+'">باز کردن در برنامه</button>':'';
         return'<div class="'+(cited[k+1]?'on':'')+'">['+fa2(k+1)+'] '+esc(x.g)+' — '+esc(x.t)+' '+l+'</div>'}).join('')+'</details>':'';
-      return'<div class="chm a">'+chMd(mt,S.length)+(typ?'':sh)+'</div>'}).join('')+(chPend?'<div class="chm a chdots"><i></i><i></i><i></i></div>':''):'<div class=\"chwel\"><b>سلام، من دستیار شفیع هستم 👋</b><span>هر چه می‌خواهید بپرسید یا راحت گفتگو کنید.<br>برای سؤال‌های دینی، از کتاب‌های برنامه هم کمک می‌گیرم.</span><div class=\"chsg\">'+['شب جمعه چه اعمالی دارد؟','فضیلت صلوات چیست؟','ماجرای کربلا را خلاصه بگو','یک دعا برای آرامش پیشنهاد بده'].map(function(q){return'<button data-ch=\"sug\" data-q=\"'+q+'\">'+q+'</button>'}).join('')+'</div></div>';
+      return'<div class="chm a" id="chm'+i+'">'+chMd(mt,S.length)+(typ?'':dc+sh)+'</div>'}).join('')+(chPend?'<div class="chm a chdots"><i></i><i></i><i></i></div>':''):'<div class=\"chwel\"><b>سلام، من دستیار شفیع هستم 👋</b><span>هر چه می‌خواهید بپرسید یا راحت گفتگو کنید.<br>برای سؤال‌های دینی، از کتاب‌های برنامه هم کمک می‌گیرم.</span><div class=\"chsg\">'+['شب جمعه چه اعمالی دارد؟','فضیلت صلوات چیست؟','ماجرای کربلا را خلاصه بگو','یک دعا برای آرامش پیشنهاد بده'].map(function(q){return'<button data-ch=\"sug\" data-q=\"'+q+'\">'+q+'</button>'}).join('')+'</div></div>';
     var b=document.getElementById('tlBody');if(b)b.scrollTop=b.scrollHeight}
   function chStat(t){var e=document.getElementById('chSt');t=String(t||'');if(t.charAt(0)!=='⚠')t='';if(e)e.textContent=t}
-  function chType(){var c=chS(),i=c.h.length-1,t=String(c.h[i].t),n=0,step=Math.max(1,Math.ceil(t.length/300));clearInterval(chTm);chTy={i:i,n:0};chRender();chTm=setInterval(function(){n+=step;if(n>=t.length||!document.getElementById('chL')){clearInterval(chTm);chTy=null;chRender();return}chTy.n=n;chRender()},30)}
+  function chType(){var c=chS(),i=c.h.length-1,t=String(c.h[i].t),n=0,S=c.h[i].s||[],step=Math.max(2,Math.ceil(t.length/40));clearInterval(chTm);chTy={i:i,n:0};chRender();
+    chTm=setInterval(function(){var el=document.getElementById('chm'+i);n+=step;if(n>=t.length||!el||!document.getElementById('chL')){clearInterval(chTm);chTy=null;chRender();return}
+      chTy.n=n;el.innerHTML=chMd(t.slice(0,n),S.length);var b=document.getElementById('tlBody');if(b)b.scrollTop=b.scrollHeight},28)}
+  /* --- تاریخچه‌ی گفتگوها --- */
+  function chArcPush(c){var u=c.h.filter(function(m){return m.r==='u'});if(!u.length)return;c.arc=c.arc||[];c.arc.unshift({id:Date.now(),t:String(u[0].t).slice(0,60),ts:Date.now(),h:c.h.slice()});if(c.arc.length>30)c.arc.length=30}
+  function chSrcHtml(){var c=chS(),n=CHSRC.filter(function(x){return c.src[x[0]]}).length;
+    return'<details class="card" id="chSP" style="margin-bottom:8px"><summary><b>منابع جست‌وجو</b> <span class="muted" id="chSn">('+fa2(n)+' از '+fa2(CHSRC.length)+' فعال)</span></summary><div class="chtg" style="margin-top:8px">'+CHSRC.map(function(x){return'<label><input type="checkbox" data-sc="'+x[0]+'"'+(c.src[x[0]]?' checked':'')+'>'+x[1]+'</label>'}).join('')+'</div></details>'}
+  function chHistHide(){var H=document.getElementById('chH');if(H){H.dataset.on='';H.innerHTML=''}}
+  function chHistShow(){var H=document.getElementById('chH');if(!H)return;var c=chS(),A=c.arc||[];H.dataset.on='1';
+    H.innerHTML='<div class="card chhl"><b>گفتگوهای قبلی</b>'+(A.length?A.map(function(a,i){var d='';try{d=new Date(a.ts).toLocaleDateString('fa-IR')}catch(e){}
+      return'<div class="chhr"><button data-ch="open" data-i="'+i+'">'+esc(a.t)+'<small class="muted"> · '+fa2(Math.ceil(a.h.length/2))+' پیام'+(d?' · '+esc(d):'')+'</small></button><button data-ch="del" data-i="'+i+'" aria-label="حذف">✕</button></div>'}).join(''):'<div class="muted" style="margin-top:6px">هنوز گفتگوی ذخیره‌شده‌ای نیست. با دکمه‌ی + گفتگوی جدید بسازید تا گفتگوی فعلی اینجا بماند.</div>')+'</div>'}
   async function chAsk(q){if(chBusy)return;q=String(q||'').trim();if(!q)return;var c=chS();
     
-    clearInterval(chTm);chTy=null;chBusy=true;var btn=document.querySelector('[data-ch="send"]');if(btn)btn.disabled=true;
+    clearInterval(chTm);chTy=null;chBusy=true;try{if(typeof ensureIdx==='function')ensureIdx()}catch(e){}var btn=document.querySelector('[data-ch="send"]');if(btn)btn.disabled=true;
     var hist=c.h.slice(-4).map(function(m){return(m.r==='u'?'کاربر: ':'دستیار: ')+String(m.t).slice(0,300)}).join(' | ');
-    c.h.push({r:'u',t:q});chPend=true;chRender();var qi=document.getElementById('chQ');if(qi)qi.value='';
+    c.h.push({r:'u',t:q});sv();chPend=true;chRender();var qi=document.getElementById('chQ');if(qi)qi.value='';
     var log=[];function st(x){log.push(x);chStat(log.join('\n'))}
     try{
       var T0=Date.now();st('در حال برنامه‌ریزی جست‌وجو…');var p=await chPlan(q,hist);var T1=Date.now();
       var jobs=[],names=[];
       if(c.src.app){names.push('کتاب‌های برنامه');jobs.push(chApp(p).then(function(r){return{items:r,st:r.length?'':'موردی نبود'}}).catch(function(){return{items:[],st:'خطا'}}))}
       ['shia','feqh'].forEach(function(k){if(c.src[k]){names.push(CHSRC.filter(function(x){return x[0]===k})[0][1]);jobs.push(chWiki(k,p).catch(function(){return{items:[],st:'خطا'}}))}});
-      ['quran','tarikh','qamoos','eshia'].forEach(function(k){if(c.src[k]){names.push(CHSRC.filter(function(x){return x[0]===k})[0][1]);jobs.push(chNoor(k,p).catch(function(){return{items:[],st:'خطا'}}))}});
+      ['quran','tarikh','qamoos','eshia','ablib','maaref','pasokh','esra'].forEach(function(k){if(c.src[k]){names.push(CHSRC.filter(function(x){return x[0]===k})[0][1]);jobs.push(chNoor(k,p).catch(function(){return{items:[],st:'خطا'}}))}});
       st('در حال بررسی: '+(names.join('، ')||'—')+'…');
-      var TJ=Date.now(),tms=[],R=await Promise.all(jobs.map(function(j,i){return Promise.race([j,new Promise(function(rs){setTimeout(function(){rs({items:[],st:'زمان‌بر شد'})},10000)})]).then(function(r){tms[i]=Date.now()-TJ;return r})})),T2=Date.now(),S=[],rep=[];
+      var TJ=Date.now(),tms=[],R=await chGather(jobs,tms),T2=Date.now(),S=[],rep=[];
       R.forEach(function(r,i){(r.items||[]).forEach(function(x){S.push(x)});rep.push(names[i]+' ('+((tms[i]||0)/1000).toFixed(1)+'ث): '+(r.items&&r.items.length?fa2(r.items.length)+' مورد':(r.st||'موردی نبود')))});
       S=S.slice(0,14);log=['نتیجه‌ی بررسی منابع — '+rep.join(' | ')];chStat(log[0]);
       var gh=chGH(chKey()),cu=!!chCU();
-      var sys='تو یک دستیار هوشمند، صمیمی و آگاه به زبان فارسی هستی و مثل یک گفتگوی آزاد و راحت پاسخ می‌دهی؛ هم سؤال‌های عمومی و روزمره، هم مباحث دینی، تاریخی، قرآنی و فقهی. قواعد:\n۱) اگر «منابع» (برگرفته از کتاب‌های برنامه، ویکی‌ها و...) به سؤال مربوط بود، از آن‌ها استفاده کن و شماره‌ی منبع را به شکل [۱] بیاور؛ اگر مربوط نبود یا سؤال عمومی/گفتگوی ساده بود، آزادانه و بدون ارجاع پاسخ بده و لازم نیست درباره‌ی منابع حرفی بزنی. هر وقت از «کتابخانه اهل‌بیت» مطلبی نقل کردی، نام کتاب را هم حتماً ذکر کن (فقط اگر نام کتاب در متن منبع آمده است؛ نام کتاب را حدس نزن).\n۲) آیه، حدیث، سند یا نشانی کتاب جعل نکن؛ نقل عربی را فقط وقتی بیاور که از منابع یا از حفظ مطمئنی.\n۳) در مسائل فقهی دارای اختلاف نظر فتوا نده و به مرجع تقلید ارجاع بده.\n۴) لحن گرم و طبیعی داشته باش و پاسخ را کوتاه و مرتب بنویس.';
+      var sys='تو یک دستیار هوشمند، صمیمی و آگاه به زبان فارسی هستی و مثل یک گفتگوی آزاد و راحت پاسخ می‌دهی؛ هم سؤال‌های عمومی و روزمره، هم مباحث دینی، تاریخی، قرآنی و فقهی. قواعد:\n۱) اگر «منابع» (برگرفته از کتاب‌های برنامه، ویکی‌ها و...) به سؤال مربوط بود، از آن‌ها استفاده کن و شماره‌ی منبع را به شکل [۱] بیاور؛ اگر مربوط نبود یا سؤال عمومی/گفتگوی ساده بود، آزادانه و بدون ارجاع پاسخ بده و لازم نیست درباره‌ی منابع حرفی بزنی. هر وقت از «کتابخانه اهل‌بیت» مطلبی نقل کردی، نام کتاب را هم حتماً ذکر کن (فقط اگر نام کتاب در متن منبع آمده است؛ نام کتاب را حدس نزن). هر وقت از «کتاب‌های برنامه» مطلبی نقل یا خلاصه کردی، کنار شماره‌ی منبع، نام کتاب و جلد و صفحه را دقیقاً مطابق عنوان همان منبع بنویس (مثلاً: [۲] کتاب …، جلد …، صفحه …)؛ هیچ جلد یا صفحه‌ای از خودت نساز.\n۲) آیه، حدیث، سند یا نشانی کتاب جعل نکن؛ نقل عربی را فقط وقتی بیاور که از منابع یا از حفظ مطمئنی.\n۳) در مسائل فقهی دارای اختلاف نظر فتوا نده و به مرجع تقلید ارجاع بده.\n۴) لحن گرم و طبیعی داشته باش و پاسخ را کوتاه و مرتب بنویس.';
       function mk(L){var cx=S.slice(0,L.n).map(function(x,i){return'['+(i+1)+'] ('+x.g+') '+x.t+'\n'+String(x.x).slice(0,L.x)}).join('\n\n');if(cx.length>L.t)cx=cx.slice(0,L.t);
         var ms=[{role:'system',content:sys}];c.h.slice(-1-L.hn,-1).forEach(function(m){ms.push({role:m.r==='u'?'user':'assistant',content:String(m.t).slice(0,L.hc)})});
         ms.push({role:'user',content:'منابع (ممکن است نامرتبط باشند):\n'+(cx||'(منبعی پیدا نشد)')+'\n\nپیام کاربر: '+q});return ms}
-      var LM=gh?{x:700,n:8,t:5000,hn:3,hc:400}:cu?{x:900,n:10,t:8000,hn:4,hc:600}:{x:1500,n:14,t:16000,hn:6,hc:1200};
+      var LM=gh?{x:700,n:8,t:5000,hn:3,hc:400}:cu?{x:800,n:9,t:6500,hn:3,hc:400}:{x:1200,n:12,t:12000,hn:4,hc:800};
       st('در حال نوشتن پاسخ…');var ans;
-      try{ans=await chDS(mk(LM),{t:.3,max:cu?1400:1800})}catch(e0){if(!((gh||cu)&&e0&&e0.big))throw e0;LM={x:400,n:5,t:2500,hn:1,hc:200};ans=await chDS(mk(LM),{t:.3,max:cu?1400:1800})}
+      try{ans=await chDS(mk(LM),{t:.3,max:cu?1100:1500})}catch(e0){if(!((gh||cu)&&e0&&e0.big))throw e0;LM={x:400,n:5,t:2500,hn:1,hc:200};ans=await chDS(mk(LM),{t:.3,max:cu?1100:1500})}
       var T3=Date.now();if(S.length>LM.n)S=S.slice(0,LM.n);
-      c.h.push({r:'a',t:ans.replace(/\[([۰-۹]{1,2})\]/g,function(m,d){return'['+d.replace(/[۰-۹]/g,function(x){return'۰۱۲۳۴۵۶۷۸۹'.indexOf(x)})+']'}),s:S.map(function(x){return{g:x.g,t:x.t,u:x.u||null,bk:x.bk||null}})});
+      c.h.push({r:'a',t:ans.replace(/\[([۰-۹]{1,2})\]/g,function(m,d){return'['+d.replace(/[۰-۹]/g,function(x){return'۰۱۲۳۴۵۶۷۸۹'.indexOf(x)})+']'}),s:S.map(function(x){return{g:x.g,t:x.t,u:x.u||null,bk:x.bk||null,l:x.l||null,bt:x.bt||null,se:x.se||null}})});
       if(c.h.length>30)c.h=c.h.slice(-30);sv();chPend=false;chType();chStat('')
     }catch(e){var m=e&&e.message==='NOKEY'?'کلید API وارد نشده است.':(e&&e.message)||'خطای ناشناخته';chPend=false;c.h.pop();sv();chRender();var qi2=document.getElementById('chQ');if(qi2)qi2.value=q;chStat('⚠ '+m)}
     chBusy=false;var b2=document.querySelector('[data-ch="send"]');if(b2)b2.disabled=false}
   function chatTool(){chCss();var c=chS();stop=function(){};
     B.innerHTML='<details class="card" id="chSet"><summary><b>تنظیمات</b></summary><div class="muted" style="margin:8px 0;line-height:1.9">هوش مصنوعی از پیش تنظیم شده و بدون هیچ کار اضافه‌ای کار می‌کند. فقط اگر خواستید سرویس خودتان را به‌کار ببرید، کلید، آدرس و مدل را اینجا بنویسید؛ خالی بگذارید تا همان پیش‌فرض استفاده شود.</div>'
       +'<input class="fld" id="chK" type="password" autocomplete="off" placeholder="کلید دیپ‌سیک / OpenRouter (sk-or-…) / توکن گیت‌هاب" value="'+esc(chKs())+'" style="margin-bottom:6px"><input class="fld" id="chU" placeholder="آدرس پایه سرویس (خالی = سرویس پیش‌فرض برنامه)" value="'+esc(chUs())+'" style="margin-bottom:6px;direction:ltr"><input class="fld" id="chM" placeholder="نام مدل (خالی = پیش‌فرض برنامه)" value="'+esc(chMV(c))+'" style="margin-bottom:6px"><input class="fld" id="chP" placeholder="مدل سریع‌تر برای مرحله‌ی برنامه‌ریزی (اختیاری، فقط سرویس دلخواه)" value="'+esc(c.pm||'')+'" style="margin-bottom:6px;direction:ltr">'
-      +'<div class="muted">منابعی که بررسی شوند:</div><div class="chtg">'+CHSRC.map(function(x){return'<label><input type="checkbox" data-sc="'+x[0]+'"'+(c.src[x[0]]?' checked':'')+'>'+x[1]+'</label>'}).join('')+'</div>'
+      
       +'<details style="margin-top:6px"><summary class="muted">آدرس جست‌وجوی سایت‌های نور (آزمایشی)</summary><div class="muted" style="margin:6px 0;line-height:1.9">به‌جای عبارت جست‌وجو بنویسید {q}. اگر سایت نتیجه نمی‌دهد، آدرس صفحه‌ی نتایج جست‌وجو را از مرورگر کپی و اینجا بگذارید.</div>'
-      +['quran','tarikh','qamoos','eshia'].map(function(k){return'<input class="fld" data-un="'+k+'" placeholder="'+CHSRC.filter(function(x){return x[0]===k})[0][1]+'" value="'+esc(c.u[k]||CHN[k])+'" style="margin-bottom:6px;direction:ltr">'}).join('')+'</details>'
+      +['quran','tarikh','qamoos','eshia','ablib','maaref','pasokh','esra'].map(function(k){return'<input class="fld" data-un="'+k+'" placeholder="'+CHSRC.filter(function(x){return x[0]===k})[0][1]+'" value="'+esc(c.u[k]||CHN[k]||'')+'" style="margin-bottom:6px;direction:ltr">'}).join('')+'</details>'
       +'<button class="btn ghost" data-ch="clear" style="width:100%;margin-top:8px">پاک کردن گفتگو</button></details>'
-      +'<div id="chL"></div><div class="chst" id="chSt"></div><div class="chin"><textarea class="fld" id="chQ" rows="2" placeholder="سؤال خود را بنویسید…"></textarea><button class="chsend" data-ch="send" aria-label="ارسال">➤</button></div>';
+      +chSrcHtml()+'<div id="chH"></div><div id="chL"></div><div class="chst" id="chSt"></div><div class="chin"><textarea class="fld" id="chQ" rows="2" placeholder="سؤال خود را بنویسید…"></textarea><button class="chsend" data-ch="send" aria-label="ارسال">➤</button></div>';
     var chSetH=null;function chLockUI(){var st0=document.getElementById('chSet');if(!st0)return;chSetH=chSetH||st0.outerHTML;st0.outerHTML='<div id="chLock"></div>'}
-    var tb=document.createElement('div');tb.className='chtop';tb.innerHTML='<div class="chti"><i></i>دستیار شفیع</div><div class="chtb"><button data-ch="clear" title="گفتگوی جدید">🗑</button><button data-ch="unlock" title="تنظیمات">⚙</button></div>';
+    var tb=document.createElement('div');tb.className='chtop';tb.innerHTML='<div class="chti"><i></i>دستیار شفیع</div><div class="chtb"><button data-ch="hist" title="تاریخچه">🕘</button><button data-ch="new" title="گفتگوی جدید">＋</button><button data-ch="unlock" title="تنظیمات">⚙</button></div>';
     chLockUI();var lk0=document.getElementById('chLock');lk0.parentNode.insertBefore(tb,lk0);if(window.__chDev&&chSetH)lk0.outerHTML=chSetH;
     chRender();
+    try{if(typeof ensureIdx==='function')ensureIdx()}catch(e){}
     B.onclick=function(e){var x=e.target.closest('[data-ch]');
       if(x){if(x.dataset.ch==='unlock'){var ex=document.getElementById('chSet');if(ex){ex.open=!ex.open;return}var pw=prompt('رمز عبور توسعه‌دهنده:');if(pw===null)return;if(String(pw).trim()==='6005'){window.__chDev=true;var lk=document.getElementById('chLock');if(lk&&chSetH){lk.outerHTML=chSetH;var d2=document.getElementById('chSet');if(d2)d2.open=true}}else alert('رمز نادرست است.');return}
         if(x.dataset.ch==='sug'){chAsk(x.dataset.q);return}
-        if(x.dataset.ch==='send')chAsk(document.getElementById('chQ').value);else if(x.dataset.ch==='clear'){c.h=[];sv();chRender();chStat('')}return}
+        if(x.dataset.ch==='send')chAsk(document.getElementById('chQ').value);else if(x.dataset.ch==='clear'){c.h=[];sv();chRender();chStat('')}
+        else if(x.dataset.ch==='hist'){var H0=document.getElementById('chH');if(H0&&H0.dataset.on==='1')chHistHide();else chHistShow()}
+        else if(x.dataset.ch==='new'||x.dataset.ch==='open'||x.dataset.ch==='del'){
+          if(x.dataset.ch==='del'){(c.arc||[]).splice(+x.dataset.i,1);sv();chHistShow();return}
+          if(chBusy){chStat('⚠ تا پایان پاسخ صبر کنید');return}
+          clearInterval(chTm);chTy=null;
+          if(x.dataset.ch==='open'){var sel=(c.arc||[]).splice(+x.dataset.i,1)[0];if(!sel)return;chArcPush(c);c.h=sel.h}else{chArcPush(c);c.h=[]}
+          sv();chHistHide();chRender();chStat('')}
+        return}
       var o=e.target.closest('[data-cb]');if(o){var a=o.dataset.cb.split('|');openBookAt(a[0],+a[1])}};
-    B.onchange=function(e){var t=e.target;if(!window.__chDev)return;if(t.id==='chK'||t.id==='chU'||t.id==='chM'||t.id==='chP'){try{localStorage.setItem('tsh_chat_dev','1')}catch(x){}}
+    B.onchange=function(e){var t=e.target;if(t.dataset&&t.dataset.sc){var c0=chS();c0.src[t.dataset.sc]=t.checked;sv();var sn=document.getElementById('chSn');if(sn)sn.textContent='('+fa2(CHSRC.filter(function(x){return c0.src[x[0]]}).length)+' از '+fa2(CHSRC.length)+' فعال)';return}if(!window.__chDev)return;if(t.id==='chK'||t.id==='chU'||t.id==='chM'||t.id==='chP'){try{localStorage.setItem('tsh_chat_dev','1')}catch(x){}}
       if(t.id==='chK'){try{localStorage.setItem(CHK,t.value.trim())}catch(x){}var mi=document.getElementById('chM');if(mi){var k0=t.value.trim();mi.value=chCU()?chCM(c):chGH(k0)?(c.gm||CHGM[0]):chOR(k0)?(c.om||CHOM[0]):c.m}}
       else if(t.id==='chU'){try{localStorage.setItem('tsh_chat_u',t.value.trim())}catch(x){}var mi2=document.getElementById('chM');if(mi2)mi2.value=chMV(c)}
       else if(t.id==='chP'){c.pm=t.value.trim();sv()}
